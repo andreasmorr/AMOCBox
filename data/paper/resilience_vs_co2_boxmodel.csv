@@ -45,6 +45,8 @@ co2_ppm,t_param,measure,value,attractor
 882.0,2.15,amoc_strength_sv,7.4181059627839305,on
 896.0,2.2,amoc_strength_sv,6.798901434120601,on
 903.0,2.225,amoc_strength_sv,6.464725768828286,on
+905.8,2.235,amoc_strength_sv,6.318797360378828,on
+906.64,2.238,amoc_strength_sv,6.278947408218453,on
 910.0,2.25,amoc_strength_sv,-7.575909284212166,on
 280.0,0.0,characteristic_return_time,99.9927743988994,on
 294.0,0.05,characteristic_return_time,100.51534452231353,on
@@ -138,6 +140,8 @@ co2_ppm,t_param,measure,value,attractor
 882.0,2.15,mean_convergence_time,1605.593300000124,on
 896.0,2.2,mean_convergence_time,3080.4879000002366,on
 903.0,2.225,mean_convergence_time,6642.495900000514,on
+905.8,2.235,mean_convergence_time,7859.38760000063,on
+906.64,2.238,mean_convergence_time,8301.957300000631,on
 280.0,0.0,basin_stability,0.5170999999999994,on
 294.0,0.05,basin_stability,0.5161999999999994,on
 308.0,0.1,basin_stability,0.532299999999999,on
@@ -184,6 +188,8 @@ co2_ppm,t_param,measure,value,attractor
 882.0,2.15,basin_stability,0.8102999999999899,on
 896.0,2.2,basin_stability,0.7941999999999904,on
 903.0,2.225,basin_stability,0.7456999999999919,on
+905.8,2.235,basin_stability,0.5209999999999994,on
+906.64,2.238,basin_stability,0.39990000000000325,on
 280.0,0.0,minimal_critical_shock_magnitude,0.05206778004052036,on
 294.0,0.05,minimal_critical_shock_magnitude,0.05465004112489897,on
 308.0,0.1,minimal_critical_shock_magnitude,0.05640245809434097,on
@@ -230,6 +236,8 @@ co2_ppm,t_param,measure,value,attractor
 882.0,2.15,minimal_critical_shock_magnitude,0.12632678570246997,on
 896.0,2.2,minimal_critical_shock_magnitude,0.1210048306268271,on
 903.0,2.225,minimal_critical_shock_magnitude,0.1060499657653566,on
+905.8,2.235,minimal_critical_shock_magnitude,0.08288320038879342,on
+906.64,2.238,minimal_critical_shock_magnitude,0.06887670986259503,on
 280.0,0.0,local_resilience,0.010000722612323144,on
 294.0,0.05,local_resilience,0.009948729766110574,on
 308.0,0.1,local_resilience,0.009891652088652357,on

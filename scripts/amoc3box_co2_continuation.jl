@@ -12,7 +12,7 @@ Parameter curve:
   t > 1   → extrapolation beyond 2xCO2
 
 The t grid (regular 0.05 spacing plus refinement points such as t = 2.225,
-i.e. 903 ppm) and all sampling settings are defined in
+i.e. 903 ppm, t = 2.235, i.e. 905.8 ppm, and t = 2.238, i.e. 906.64 ppm) and all sampling settings are defined in
 src/co2_continuation_config.jl, which is shared with the export script.
 
 Attractors are tracked by global continuation; stability / resilience measures

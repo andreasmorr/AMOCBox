@@ -205,22 +205,30 @@ Continuation settings (defined in `src/co2_continuation_config.jl`):
 - `T_START = 0.0`,
 - `T_END = 2.4`,
 - `T_STEP = 0.05`,
-- `T_REFINE = [2.225]`: one extra point at 903 ppm, between the last regular
-  on-state step (896 ppm, `t = 2.2`) and 910 ppm (`t = 2.25`), where the
-  on-state is no longer found;
-- 50 continuation points in total: 49 regular points from 280 ppm to 952 ppm
-  (14 ppm spacing) plus 903 ppm.
+- `T_REFINE = [2.225, 2.235, 2.238]`: three extra points at 903, 905.8 and
+  906.64 ppm,
+  between the last regular on-state step (896 ppm, `t = 2.2`) and 910 ppm
+  (`t = 2.25`), where the on-state is no longer found. The on-state fixed point
+  loses stability in a Hopf bifurcation (complex eigenvalue pair crossing the
+  imaginary axis) at `t ≈ 2.2435` (≈ 908.2 ppm); beyond 906.64 ppm convergence
+  from the ±2 psu box exceeds the 100,000-year limit;
+- 52 continuation points in total: 49 regular points from 280 ppm to 952 ppm
+  (14 ppm spacing) plus 903, 905.8 and 906.64 ppm.
 
 Paper-facing outputs:
 
 - complete paper-facing resilience metrics are available from 280 ppm through
-  903 ppm, corresponding to `t = 0.0` through `t = 2.225` (46 CO2 levels);
+  906.64 ppm, corresponding to `t = 0.0` through `t = 2.238` (48 CO2 levels),
+  except `characteristic_return_time` / `local_resilience`, which the run
+  returned as NaN at 905.8 and 906.64 ppm and therefore end at 903 ppm;
+- the synthesis figure shows the 905.8 and 906.64 ppm points only in the basin-volume and
+  minimal-critical-shock panels (e, f), to show their eventual sharp decrease;
 - `amoc_strength_sv` in `resilience_vs_co2_boxmodel.csv` has one additional
   row at 910 ppm (`t = 2.25`). At that step only the off-state is found, so the
   value (about -7.6 Sv) is the off-state overturning, although the row is
   labelled `attractor = on`; the synthesis figure omits it;
 - basin, trajectory, and attractor CSVs are exported from 280 ppm through
-  903 ppm.
+  906.64 ppm (file tags `906ppm`, `907ppm`).
 
 When writing the paper, do not state that all resilience metrics are available
 through 952 ppm.
@@ -272,12 +280,14 @@ attractor-search grid. Instead, it uses a custom attractor-centered sampler:
   `SEED = 1234` and the resilience sampler at continuation step `i` uses
   `SEED + i` (defined in `src/co2_continuation_config.jl`);
 - finite-time horizon for stability measures: `FINITE_TIME = 1000.0`;
-- convergence limit: `consecutive_lost_steps = 50_000` steps of `Delta t = 1`,
+- convergence limit: `consecutive_lost_steps = 100_000` steps of `Delta t = 1`,
   i.e. an initial condition must come within `epsilon` of an attractor within
-  50,000 model years, otherwise it is counted as unassigned. Near the end of
+  100,000 model years, otherwise it is counted as unassigned. Near the end of
   the on-branch the on-state decays very slowly (e-folding time about 3000
-  model years at 903 ppm) and convergence takes up to about 18,000 model
-  years, so the Attractors.jl default of 10,000 is not sufficient there;
+  model years at 903 ppm, 6400 at 905.8 ppm and 9800 at 906.64 ppm) and
+  convergence takes up to about 18,000 model years at 903 ppm and roughly
+  40,000 at 905.8 ppm and 70,000 at 906.64 ppm, so
+  the Attractors.jl default of 10,000 is not sufficient there;
 - distance object: `StrictlyMinimumDistance()`;
 - proximity threshold: `epsilon = 0.005` internal salinity units, i.e. `0.05 psu`.
 
@@ -375,7 +385,7 @@ Implementation note: the export helper constructs systems through
 `amoc3box_at_t(t)`, whose proximity threshold is `epsilon = 0.01` internal units
 for the exported basin classification. The main resilience metrics use
 `epsilon = 0.005`. The exported basin classification uses the same convergence
-limit as the resilience metrics (`consecutive_lost_steps = 50_000`) and a
+limit as the resilience metrics (`consecutive_lost_steps = 100_000`) and a
 transient `Ttr = 4000` for `t > 0`.
 
 ## Recommended Paper Wording
@@ -409,9 +419,9 @@ Figure-caption wording:
 
 - Do not say the AMOCBox resilience metrics were computed every 30 ppm or only
   over 285-480 ppm; the implemented continuation uses 14 ppm nominal spacing
-  from the `t` step of 0.05, plus one refinement point at 903 ppm.
+  from the `t` step of 0.05, plus refinement points at 903, 905.8 and 906.64 ppm.
 - Do not say the complete resilience curves extend to 952 ppm; the complete
-  paper-facing metric range ends at 903 ppm.
+  paper-facing metric range ends at 906.64 ppm.
 - Do not treat the 910 ppm `amoc_strength_sv` value as an on-state AMOC
   strength; it is the off-state value at the first step without an on-state.
 - Do not describe the perturbation sampling for resilience metrics as a fixed
