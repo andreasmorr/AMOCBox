@@ -16,7 +16,7 @@ i.e. 903 ppm, t = 2.235, i.e. 905.8 ppm, and t = 2.238, i.e. 906.64 ppm) and all
 src/co2_continuation_config.jl, which is shared with the export script.
 
 Attractors are tracked by global continuation; stability / resilience measures
-are computed at each step and plotted in a single multi-panel figure.
+are computed at each step and exported for the paper synthesis figure.
 
 Run from the project root:
     julia --project scripts/amoc3box_co2_continuation.jl
@@ -31,35 +31,7 @@ include(srcdir("co2_continuation_config.jl"))
 
 using DynamicalSystems
 using Attractors
-using CairoMakie
 using Statistics
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Tunable parameters
-# (t grid, sample sizes and COMPUTE_STABILITY live in src/co2_continuation_config.jl)
-# ─────────────────────────────────────────────────────────────────────────────
-
-const PLOT_BASINS = false  # set true to compute and save per-step basin plots
-
-const MEASURE_YLABELS = Dict(
-    "basin_fraction"                        => "Basin fraction",
-    "basin_stability"                       => "Basin stability",
-    "finite_time_basin_stability"           => "Finite-time basin stab.",
-    "mean_convergence_time"                 => "Mean conv. time (yr)",
-    "maximal_convergence_time"              => "Max conv. time (yr)",
-    "median_convergence_time"               => "Median conv. time (yr)",
-    "mean_convergence_pace"                 => "Mean conv. pace",
-    "maximal_convergence_pace"              => "Max conv. pace",
-    "median_convergence_pace"               => "Median conv. pace",
-    "minimal_critical_shock_magnitude"      => "Min. critical shock",
-    "mean_noncritical_shock_magnitude"      => "Mean noncritical shock",
-    "maximal_noncritical_shock_magnitude"   => "Max noncritical shock",
-    "characteristic_return_time"            => "Char. return time",
-    "reactivity"                            => "Reactivity",
-    "maximal_amplification"                 => "Max amplification",
-    "maximal_amplification_time"            => "Max amplification time",
-    "intermingledness"                      => "Intermingledness",
-)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Build the multi-parameter curve
@@ -238,69 +210,6 @@ function measure_curve(nls_measures, measure_name, attractor_id, n_steps)
 end
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Figure
-# ─────────────────────────────────────────────────────────────────────────────
-
-all_measures = COMPUTE_STABILITY ? sort(collect(keys(nls_measures))) : String[]
-n_rows = length(all_measures) + 1
-
-fig = Figure(size = (520, 180 * n_rows))
-
-# ── Panel 1: AMOC overturning strength ──────────────────────────────────────
-ax_q = Axis(fig[1, 1];
-    ylabel             = "AMOC strength q (Sv)",
-    xlabel             = isempty(all_measures) ? "CO₂ concentration (ppm)" : "",
-    xticklabelsvisible = isempty(all_measures),
-)
-
-vq = .!isnan.(q_curve)
-lines!(ax_q, CO2_VALUES[vq], q_curve[vq]; color = :steelblue, linewidth = 2)
-hlines!(ax_q, [0.0]; color = :black, linestyle = :dash, linewidth = 1)
-
-# Mark 1xCO2 and 2xCO2 positions
-vlines!(ax_q, [CO2_1X, CO2_2X]; color = :gray, linestyle = :dot, linewidth = 1)
-text!(ax_q, 0.01, 0.95; text = "1×CO₂\n(280 ppm)", align = (:left, :top),
-      space = :relative, fontsize = 12, color = :gray)
-text!(ax_q, (CO2_2X - CO2_1X) / (CO2_VALUES[end] - CO2_1X) + 0.01, 0.95;
-      text = "2×CO₂\n(560 ppm)", align = (:left, :top),
-      space = :relative, fontsize = 12, color = :gray)
-text!(ax_q, 0.97, 0.05; text = "(a)", align = (:right, :bottom),
-      space = :relative, fontsize = 16)
-
-all_axes = Axis[ax_q]
-
-# ── Panels 2…n_rows: stability measures (AMOC-on, clipped at tipping) ───────
-if COMPUTE_STABILITY
-    for (k, mname) in enumerate(all_measures)
-        row     = k + 1
-        is_last = row == n_rows
-        ax = Axis(fig[row, 1];
-            xlabel             = is_last ? "CO₂ concentration (ppm)" : "",
-            ylabel             = get(MEASURE_YLABELS, mname, mname),
-            xticklabelsvisible = is_last,
-        )
-        push!(all_axes, ax)
-
-        cv = measure_curve(nls_measures, mname, on_id, n_steps)
-        valid = [!isnan(cv[i]) && i <= last_on for i in 1:n_steps]
-
-        lines!(ax, CO2_VALUES[valid], cv[valid]; color = :steelblue, linewidth = 2)
-        vlines!(ax, [CO2_1X, CO2_2X]; color = :gray, linestyle = :dot, linewidth = 1)
-
-        label = "($(('a':'z')[row]))"
-        text!(ax, 0.97, 0.05; text = label, align = (:right, :bottom),
-              space = :relative, fontsize = 16)
-    end
-end
-
-linkxaxes!(all_axes...)
-
-fig_path = plotsdir("amoc3box_co2_continuation.png")
-wsave(fig_path, fig)
-@info "Figure saved to: $fig_path"
-display(fig)
-
-# ─────────────────────────────────────────────────────────────────────────────
 # Summary
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -327,60 +236,6 @@ if COMPUTE_STABILITY
     end
 end
 println("AMOC-on last present at step $(last_on) / $(n_steps) (t = $(T_VALUES[last_on]))")
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Basin plots along the CO₂ parameter curve
-# ─────────────────────────────────────────────────────────────────────────────
-
-if PLOT_BASINS
-    basins_outdir = plotsdir("co2_continuation_basins")
-    mkpath(basins_outdir)
-    @info "Computing and plotting basins of attraction along CO₂ pcurve..."
-
-    last_nonempty = findlast(atts -> !isempty(atts), attractors_cont)
-
-    for (i, (updates, atts)) in enumerate(zip(pcurve, attractors_cont))
-        isempty(atts) && continue
-
-        # Apply parameter updates to ds for this pcurve step
-        for (idx, val) in updates
-            set_parameter!(ds, idx, val)
-        end
-
-        # Proximity mapper seeded with the attractors already found by continuation
-        prox_mapper = AttractorsViaProximity(ds, atts;
-            ε                      = proximity.ε,
-            proximity_options...,
-        )
-
-        # Compute basins over the full state-space grid
-        basins, attractors_step = basins_of_attraction(prox_mapper, grid;
-            show_progress = true,
-        )
-
-        # Plot
-        t_val   = T_VALUES[i]
-        co2_val = CO2_VALUES[i]
-        fig_b = heatmap_basins_attractors(grid, basins, attractors_step)
-        ax_b  = fig_b.content[1]   # first Axis in the Figure
-        ax_b.title  = "CO₂ = $(round(co2_val; digits=0)) ppm"
-        ax_b.xlabel = "S_N (salinity anomaly ×100)"
-        ax_b.ylabel = "S_T (salinity anomaly ×100)"
-
-        step_str = lpad(string(i), 3, '0')
-        t_str    = replace(string(round(t_val; digits=1)), "." => "p")
-        fname    = joinpath(basins_outdir, "basins_$(step_str)_t$(t_str).png")
-        wsave(fname, fig_b)
-        @info "  Saved: $(basename(fname))"
-    end
-
-    # Reset ds parameters to 1×CO₂ baseline
-    for (idx, val) in enumerate(amoc_params_1xco2)
-        set_parameter!(ds, idx, val)
-    end
-
-    @info "Basin plots saved to: $basins_outdir"
-end
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Export resilience metrics to CSV for synthesis figure

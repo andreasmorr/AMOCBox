@@ -73,7 +73,10 @@ Box model definitions for the 1×CO₂ and 2×CO₂ parameter sets, the generic 
 - **Top row** (shorter): AMOC strength vs time for 4 selected trajectories at 280 ppm (pre-industrial, left) and 448 ppm (right). AMOC-on and AMOC-off equilibria shown as dashed horizontal lines.
 - **Bottom row** (square): 2D salinity phase portrait (N. Atlantic vs Tropical Atlantic box salinity). Basin of attraction shown as pale background colour. Trajectories are plotted at fixed opacity; IC starting points marked with a circle. Attractor neighbourhoods shown as circles (0.05 psu radius in model units). Axes are labelled in psu: the model's internal salinity variable has offset 35 psu (i.e. a model value of 0 corresponds to 35 psu) and a scale of 10 psu per unit (i.e. a step of 0.1 in model units equals 1 psu).
 
-Output: `plots/amocbox_paper.png` (300 dpi PNG)
+Output: `plots/amocbox_paper.png` (300 dpi PNG). The script also copies the
+same image to `../paper/figures/amocbox_paper.png`, so the paper repository is
+ready to compile independently in Overleaf. Set `AMOC_PAPER_DIR` to the paper
+repository directory when it is checked out elsewhere.
 
 ---
 
@@ -92,13 +95,17 @@ julia --project scripts/amoc3box_export_paper_data.jl
 python scripts/plotting_paper.py
 ```
 
-Results are cached in `data/` and figures are written to `plots/`.
+Results are cached in `data/`; the current continuation cache and all paper
+data exports are retained. The analysis scripts produce data only, and
+`plotting_paper.py` writes the paper figure to both `plots/` and the paper
+repository. Historical diagnostic plots and superseded continuation caches
+are not part of the active workflow.
 
 ---
 
 ## Dependencies
 
-Julia with [DrWatson](https://juliadynamics.github.io/DrWatson.jl/stable/), [DynamicalSystems.jl](https://juliadynamics.github.io/DynamicalSystemsDocs.jl/dynamicalsystems/stable/), [Attractors.jl](https://juliadynamics.github.io/DynamicalSystemsDocs.jl/attractors/stable/), and [CairoMakie](https://makie.org/). Python requires `numpy`, `matplotlib`, and `pandas`. Install Julia packages with:
+Julia dependencies are listed in `Project.toml`, including [DrWatson](https://juliadynamics.github.io/DrWatson.jl/stable/), [DynamicalSystems.jl](https://juliadynamics.github.io/DynamicalSystemsDocs.jl/dynamicalsystems/stable/), [Attractors.jl](https://juliadynamics.github.io/DynamicalSystemsDocs.jl/attractors/stable/), and `CSV`. Python requires `numpy`, `matplotlib`, and `pandas`, plus the shared `amoc_plot_style.py` and `paper_figures.py` helpers in the parent repository. Install Julia packages with:
 
 ```julia
 using Pkg; Pkg.instantiate()

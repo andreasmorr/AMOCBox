@@ -6,7 +6,7 @@ Reads data exported by amoc3box_export_paper_data.jl:
   data/paper/trajectories_{co2}ppm.csv
   data/paper/attractors_{co2}ppm.csv
 
-Output: plots/amocbox_paper.png
+Outputs: plots/amocbox_paper.png and the paper repository figures directory
 
 Run from the AMOCBox submodule root or the project root:
     python scripts/plotting_paper.py
@@ -35,12 +35,13 @@ DATA_DIR    = AMOC_BOX / "data" / "paper"
 PLOTS_DIR   = AMOC_BOX / "plots"
 
 sys.path.insert(0, str(UMBRELLA))
+from paper_figures import publish_paper_figure
 from amoc_plot_style import (
     COL_ON, COL_OFF, COL_EDGE,
     BASIN_ON_FILL, BASIN_OFF_FILL, TRAJ_COLORS,
     LW_TRAJ, LW_TRAJ_PHASE, LW_ATTRACTOR, LS_ATTRACTOR, ALPHA_ATTRACTOR,
     LW_EQUIL, LS_EQUIL, ALPHA_EQUIL, IC_EDGE_COLOR, IC_EDGE_LW,
-    make_paper_figure, add_panel_label, savefig_pdf,
+    make_paper_figure, add_panel_label,
 )
 
 
@@ -225,6 +226,7 @@ def main() -> None:
 
     out_path = PLOTS_DIR / "amocbox_paper.png"
     fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    publish_paper_figure(out_path)
     print(f"Figure saved: {out_path}")
     plt.close(fig)
 

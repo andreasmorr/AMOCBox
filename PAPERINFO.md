@@ -3,12 +3,12 @@
 ## Purpose
 
 This file is the paper-facing summary for the AMOCBox submodule. Use it as the
-local source of truth when updating `../main.tex`, especially the Methods,
+local source of truth when updating `../paper/main.tex`, especially the Methods,
 Appendix, synthesis table, and figure captions. It intentionally omits general
 usage instructions and keeps only information needed to describe the scientific
 experiment.
 
-If this file conflicts with `../main.tex`, prefer this file for the AMOCBox
+If this file conflicts with `../paper/main.tex`, prefer this file for the AMOCBox
 experiment setup.
 
 ## Module Role In The Paper
