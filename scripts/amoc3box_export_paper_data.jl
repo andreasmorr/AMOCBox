@@ -143,13 +143,17 @@ function process_step(i, t_val, co2_val, attractors_from_cont)
     CSV.write(basin_path, basin_rows)
     @info "  Basin CSV saved: $basin_path (centred on on-attractor, ±$(BASIN_DELTA) model units)"
 
-    # ── Trajectories from four corners of the attractor-centred grid ─────────
-    r = BASIN_DELTA * 0.8   # slightly inside the grid boundary
+    # ── Trajectories from the paper perturbations ────────────────────────────
+    # (ΔS_N, ΔS_T) = (∓1.6, +1.6), (−1.6, −1.6), (+1.6, −1.8) psu around the
+    # on attractor; BOX_PERTURBATIONS_PSU in amoc_plot_style.py, which
+    # plotting_paper.py checks. The Boussinesq and CLIMBER-X figures use the
+    # nearest grid points, with the lower-right one at −2 psu instead.
+    r = BASIN_DELTA * 0.8   # 1.6 psu, slightly inside the grid boundary
     ics = [
-        SVector(sn_c - r, st_c + r),   # upper-left
-        SVector(sn_c + r, st_c + r),   # upper-right
-        SVector(sn_c - r, st_c - r),   # lower-left
-        SVector(sn_c + r, st_c - r),   # lower-right
+        SVector(sn_c - r, st_c + r),                  # upper-left
+        SVector(sn_c + r, st_c + r),                  # upper-right
+        SVector(sn_c - r, st_c - r),                  # lower-left
+        SVector(sn_c + r, st_c - 0.9 * BASIN_DELTA),  # lower-right (−1.8 psu)
     ]
 
     traj_rows = DataFrame(

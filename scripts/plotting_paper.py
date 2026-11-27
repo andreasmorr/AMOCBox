@@ -6,7 +6,10 @@ Reads data exported by amoc3box_export_paper_data.jl:
   data/paper/trajectories_{co2}ppm.csv
   data/paper/attractors_{co2}ppm.csv
 
-Outputs: plots/amocbox_paper.png and the paper repository figures directory
+Outputs: plots/amocbox_paper.png (+ .pdf) and the paper repository figures directory
+
+The figure uses the shared model-figure grammar of amoc_plot_style.py, which
+the Boussinesq, CLIMBER-X and PlaSim figures use as well.
 
 Run from the AMOCBox submodule root or the project root:
     python scripts/plotting_paper.py
@@ -19,8 +22,6 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import matplotlib.colors
-import matplotlib.ticker as mticker
 import numpy as np
 import pandas as pd
 
@@ -37,13 +38,11 @@ PLOTS_DIR   = AMOC_BOX / "plots"
 sys.path.insert(0, str(UMBRELLA))
 from paper_figures import publish_paper_figure
 from amoc_plot_style import (
-    COL_ON, COL_OFF, COL_EDGE,
-    BASIN_ON_FILL, BASIN_OFF_FILL, TRAJ_COLORS,
-    LW_TRAJ, LW_TRAJ_PHASE, LW_ATTRACTOR, LS_ATTRACTOR, ALPHA_ATTRACTOR,
-    LW_EQUIL, LS_EQUIL, ALPHA_EQUIL, IC_EDGE_COLOR, IC_EDGE_LW,
-    make_paper_figure, add_panel_label,
+    COL_ON, COL_OFF, BASIN_ON_FILL, BASIN_OFF_FILL, TRAJ_COLORS, BOX_PERTURBATIONS_PSU,
+    make_paper_figure, co2_title, plot_amoc_timeseries, plot_equilibrium_level,
+    plot_basin_map, plot_phase_trajectory, plot_neighbourhood, grid_extent,
+    union_limits, finish_model_figure, save_paper_figure,
 )
-
 
 
 # ---------------------------------------------------------------------------
@@ -51,9 +50,18 @@ from amoc_plot_style import (
 # ---------------------------------------------------------------------------
 
 SCENARIOS = [
-    ("280ppm",  "280 ppm"),
-    ("448ppm", "448 ppm"),
+    ("280ppm", 280),
+    ("448ppm", 448),
 ]
+
+# Model salinity units -> psu: 0 -> 35 psu, a step of 0.1 -> 1 psu.
+PSU_OFFSET, PSU_PER_MODEL_UNIT = 35.0, 10.0
+NEIGHBOURHOOD_PSU = 0.05     # = 0.005 model units
+N_TRAJECTORIES = 4
+
+
+def to_psu(values):
+    return PSU_OFFSET + PSU_PER_MODEL_UNIT * np.asarray(values, dtype=float)
 
 
 def load_scenario(scenario: str) -> dict | None:
@@ -76,6 +84,33 @@ def load_scenario(scenario: str) -> dict | None:
     }
 
 
+def check_initial_conditions(df_trajs: pd.DataFrame, on_psu, scenario: str) -> None:
+    """The four exported trajectories must start at the paper perturbations."""
+    for k, (d_north, d_trop) in enumerate(BOX_PERTURBATIONS_PSU, 1):
+        start = df_trajs[df_trajs["traj_id"] == k].sort_values("time").iloc[0]
+        offset = (to_psu(start["S_N"]) - on_psu[0], to_psu(start["S_T"]) - on_psu[1])
+        if not np.allclose(offset, (d_north, d_trop), rtol=0, atol=1e-6):
+            raise ValueError(
+                f"[{scenario}] trajectory {k} starts at ({offset[0]:+.3f}, {offset[1]:+.3f}) psu "
+                f"from the on state, not at the paper perturbation "
+                f"({d_north:+.1f}, {d_trop:+.1f}) psu; re-export with amoc3box_export_paper_data.jl")
+
+
+def basin_grid(df_basin: pd.DataFrame, on_centre) -> tuple:
+    """Basin labels on the sampling grid, recoded to 0 = on basin, 1 = off basin."""
+    sn_vals = np.sort(df_basin["S_N"].unique())
+    st_vals = np.sort(df_basin["S_T"].unique())
+    labels = np.full((len(sn_vals), len(st_vals)), np.nan)
+    ix = np.searchsorted(sn_vals, df_basin["S_N"].to_numpy())
+    iy = np.searchsorted(st_vals, df_basin["S_T"].to_numpy())
+    labels[ix, iy] = df_basin["basin_label"].to_numpy(dtype=float)
+    # The basin containing the grid cell nearest to the on attractor is "on".
+    on_value = labels[np.argmin(np.abs(sn_vals - on_centre[0])),
+                      np.argmin(np.abs(st_vals - on_centre[1]))]
+    recoded = np.where(np.isnan(labels), np.nan, np.where(labels == on_value, 0.0, 1.0))
+    return to_psu(sn_vals), to_psu(st_vals), recoded
+
+
 # ---------------------------------------------------------------------------
 # Main plotting
 # ---------------------------------------------------------------------------
@@ -83,7 +118,6 @@ def load_scenario(scenario: str) -> dict | None:
 def main() -> None:
     PLOTS_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Load data for both scenarios
     data = {}
     for scenario, _ in SCENARIOS:
         d = load_scenario(scenario)
@@ -95,139 +129,57 @@ def main() -> None:
             sys.exit(1)
         data[scenario] = d
 
-    # Build figure
     fig, axes_top, axes_bottom = make_paper_figure()
-    for ax in axes_bottom:
-        ax.set_aspect("auto")
-    axes_bottom[1].sharex(axes_bottom[0])
+    extents = []
 
-    panel_labels = ["(a)", "(b)", "(c)", "(d)"]
+    for col, (scenario, _) in enumerate(SCENARIOS):
+        d        = data[scenario]
+        df_trajs = d["trajs"]
+        df_attr  = d["attractors"]
+        ax_top, ax_bot = axes_top[col], axes_bottom[col]
 
-    for col, (scenario, title) in enumerate(SCENARIOS):
-        d         = data[scenario]
-        df_basin  = d["basin"]
-        df_trajs  = d["trajs"]
-        df_attr   = d["attractors"]
-
-        ax_top    = axes_top[col]
-        ax_bot    = axes_bottom[col]
-
-        # ── Attractor equilibrium q values ───────────────────────────────────
         row_on  = df_attr[df_attr["state"] == "on"].iloc[0]
         row_off = df_attr[df_attr["state"] == "off"].iloc[0]
-        q_on    = float(row_on["q"])
-        q_off   = float(row_off["q"])
+        on_model  = (float(row_on["S_N"]), float(row_on["S_T"]))
+        on_psu    = tuple(to_psu(on_model))
+        off_psu   = tuple(to_psu((float(row_off["S_N"]), float(row_off["S_T"]))))
 
-        # ── TOP panel: q(t) for 4 trajectories ───────────────────────────────
-        traj_ids = sorted(df_trajs["traj_id"].unique())
-        legend_handles = []
-        legend_labels  = []
-        for k, tid in enumerate(traj_ids[:4]):
-            color  = TRAJ_COLORS[k % len(TRAJ_COLORS)]
-            sub    = df_trajs[df_trajs["traj_id"] == tid].sort_values("time")
-            sub    = sub[sub["time"] <= 3000]
-            t_arr  = sub["time"].values
-            q_arr  = sub["q"].values
-            lbl    = f"IC {k + 1}"
-            (line,) = ax_top.plot(t_arr, q_arr, color=color, lw=LW_TRAJ, label=lbl)
-            legend_handles.append(line)
-            legend_labels.append(lbl)
+        check_initial_conditions(df_trajs, on_psu, scenario)
 
-        # Horizontal lines for equilibria
-        ax_top.axhline(q_on,  color=COL_ON,  lw=LW_EQUIL, ls=LS_EQUIL, alpha=ALPHA_EQUIL)
-        ax_top.axhline(q_off, color=COL_OFF, lw=LW_EQUIL, ls=LS_EQUIL, alpha=ALPHA_EQUIL)
+        # ── Top: AMOC strength of the example trajectories ───────────────────
+        plot_equilibrium_level(ax_top, float(row_on["q"]), COL_ON)
+        plot_equilibrium_level(ax_top, float(row_off["q"]), COL_OFF)
+        traj_ids = sorted(df_trajs["traj_id"].unique())[:N_TRAJECTORIES]
+        for k, tid in enumerate(traj_ids):
+            sub = df_trajs[df_trajs["traj_id"] == tid].sort_values("time")
+            plot_amoc_timeseries(ax_top, sub["time"].to_numpy(), sub["q"].to_numpy(),
+                                 TRAJ_COLORS[k])
 
-        ax_top.set_title(title, fontsize=8)
-        if col == 0:
-            ax_top.set_ylabel("AMOC strength (Sv)")
-        else:
-            ax_top.tick_params(labelleft=False)
-        ax_top.set_xlabel("Time (model years)")
-        add_panel_label(ax_top, panel_labels[col])
+        # ── Bottom: basins, trajectories and state neighbourhoods ───────────
+        x, y, labels = basin_grid(d["basin"], on_model)
+        plot_basin_map(ax_bot, x, y, labels, [BASIN_ON_FILL, BASIN_OFF_FILL])
+        extents.append(grid_extent(x, y))
+        for k, tid in enumerate(traj_ids):
+            sub = df_trajs[df_trajs["traj_id"] == tid].sort_values("time")
+            plot_phase_trajectory(ax_bot, to_psu(sub["S_N"]), to_psu(sub["S_T"]),
+                                  TRAJ_COLORS[k])
+        plot_neighbourhood(ax_bot, on_psu, NEIGHBOURHOOD_PSU, COL_ON)
+        plot_neighbourhood(ax_bot, off_psu, NEIGHBOURHOOD_PSU, COL_OFF)
 
-
-        # ── BOTTOM panel: phase space ─────────────────────────────────────────
-        # Basin fill
-        sn_vals  = np.sort(df_basin["S_N"].unique())
-        st_vals  = np.sort(df_basin["S_T"].unique())
-        SN, ST   = np.meshgrid(sn_vals, st_vals, indexing="ij")
-        basin_mat = np.full(SN.shape, np.nan)
-        for _, row in df_basin.iterrows():
-            ix = np.searchsorted(sn_vals, row["S_N"])
-            iy = np.searchsorted(st_vals, row["S_T"])
-            if 0 <= ix < len(sn_vals) and 0 <= iy < len(st_vals):
-                basin_mat[ix, iy] = row["basin_label"]
-
-        # Determine which label corresponds to the on-attractor
-        on_label_val  = None
-        off_label_val = None
-        # Find which basin label is closest to the on-attractor position
-        sn_on  = float(row_on["S_N"])
-        st_on  = float(row_on["S_T"])
-        sn_off = float(row_off["S_N"])
-        st_off = float(row_off["S_T"])
-
-        # Nearest grid cell to on-attractor
-        ix_on = np.argmin(np.abs(sn_vals - sn_on))
-        iy_on = np.argmin(np.abs(st_vals - st_on))
-        on_label_val  = basin_mat[ix_on, iy_on]
-        off_label_val = 1.0 if on_label_val == 2.0 else 2.0
-
-        # Custom colormap: on=pale blue, off=pale orange
-        cmap_basin = matplotlib.colors.ListedColormap(
-            [BASIN_ON_FILL, BASIN_OFF_FILL]
-            if on_label_val == 1.0 else
-            [BASIN_OFF_FILL, BASIN_ON_FILL]
-        )
-        bounds = [0.5, 1.5, 2.5]
-        norm   = matplotlib.colors.BoundaryNorm(bounds, cmap_basin.N)
-        ax_bot.pcolormesh(SN, ST, basin_mat, cmap=cmap_basin, norm=norm,
-                          shading="nearest", zorder=0)
-
-        # Trajectories
-        for k, tid in enumerate(traj_ids[:4]):
-            color = TRAJ_COLORS[k % len(TRAJ_COLORS)]
-            sub   = df_trajs[df_trajs["traj_id"] == tid].sort_values("time")
-            ax_bot.plot(sub["S_N"].values, sub["S_T"].values,
-                        color=color, alpha=0.8, lw=LW_TRAJ_PHASE)
-            ax_bot.scatter(sub["S_N"].values[0], sub["S_T"].values[0],
-                           marker="o", s=25, color=color, zorder=3,
-                           edgecolors=IC_EDGE_COLOR, linewidths=IC_EDGE_LW)
-
-        # Attractor markers
-
-        # Neighbourhood circles of radius 0.05 psu (= 0.005 model units)
-        theta = np.linspace(0, 2 * np.pi, 300)
-        r = 0.005
-        for center, color in [((sn_on, st_on), COL_ON), ((sn_off, st_off), COL_OFF)]:
-            ax_bot.plot(center[0] + r * np.cos(theta),
-                        center[1] + r * np.sin(theta),
-                        color=color, lw=LW_ATTRACTOR, ls=LS_ATTRACTOR, alpha=ALPHA_ATTRACTOR, zorder=4)
-
-        # Convert raw model salinity units to psu: 0 → 35 psu, step 0.1 → 1 psu
-        sal_fmt = mticker.FuncFormatter(lambda x, _: f"{35 + x * 10:.0f}")
-        ax_bot.xaxis.set_major_formatter(sal_fmt)
-        ax_bot.yaxis.set_major_formatter(sal_fmt)
-        # Ticks at whole psu (model-unit step 0.1 = 1 psu).
-        ax_bot.xaxis.set_major_locator(mticker.MultipleLocator(0.1))
-        ax_bot.yaxis.set_major_locator(mticker.MultipleLocator(0.1))
-
-        ax_bot.set_xlabel("North Atlantic salinity (psu)")
-        if col == 0:
-            ax_bot.set_ylabel("Tropical salinity (psu)")
-        else:
-            ax_bot.tick_params(labelleft=False)
-        add_panel_label(ax_bot, panel_labels[col + 2])
-
-    x_lo = min(ax.get_xlim()[0] for ax in axes_top)
-    x_hi = max(ax.get_xlim()[1] for ax in axes_top)
-    for ax in axes_top:
-        ax.set_xlim(x_lo, x_hi)
+    xlim, ylim = union_limits(extents)
+    finish_model_figure(
+        fig, axes_top, axes_bottom,
+        titles=[co2_title(ppm) for _, ppm in SCENARIOS],
+        xlabel="North Atlantic salinity (psu)",
+        ylabel="Tropical Atlantic salinity (psu)",
+        states=[("On state", "on"), ("Off state", "off")],
+        phase_xlim=xlim, phase_ylim=ylim,
+    )
 
     out_path = PLOTS_DIR / "amocbox_paper.png"
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    save_paper_figure(fig, out_path)
     publish_paper_figure(out_path)
-    print(f"Figure saved: {out_path}")
+    print(f"Figure saved: {out_path} (+ .pdf)")
     plt.close(fig)
 
 
