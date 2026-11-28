@@ -57,6 +57,12 @@ const SEED = 1234
 # Used for the resilience measures and the exported basins.
 const CONSECUTIVE_LOST_STEPS = 100_000
 
+# Finite convergence cutoff (years) of the repeated sweep in
+# scripts/amoc3box_finite_horizon_resilience.jl, matching the 5000-year analysis
+# horizon of the Boussinesq and CLIMBER-X experiments. Not part of
+# continuation_config(), so it leaves the continuation cache name unchanged.
+const FINITE_HORIZON_YEARS = 5_000
+
 const CO2_1X = 280.0   # ppm, pre-industrial
 const CO2_2X = 560.0   # ppm, 2×CO₂
 

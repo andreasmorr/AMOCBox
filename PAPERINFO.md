@@ -30,15 +30,18 @@ The submodule contributes:
 The implemented experiment is defined by:
 
 - `scripts/amoc3box_co2_continuation.jl`
+- `scripts/amoc3box_finite_horizon_resilience.jl`
 - `scripts/amoc3box_export_paper_data.jl`
 - `scripts/plotting_paper.py`
 - `src/used_dynamical_systems.jl`
 - `src/attractor_centered_stability.jl`
 - `src/co2_continuation_config.jl`
+- `src/resilience_sweep.jl`
 
 Primary paper-facing outputs are in:
 
 - `data/paper/resilience_vs_co2_boxmodel.csv`
+- `data/paper/resilience_vs_co2_boxmodel_T5000.csv`
 - `data/paper/basin_{co2}ppm.csv`
 - `data/paper/trajectories_{co2}ppm.csv`
 - `data/paper/attractors_{co2}ppm.csv`
@@ -287,7 +290,10 @@ attractor-search grid. Instead, it uses a custom attractor-centered sampler:
   model years at 903 ppm, 6400 at 905.8 ppm and 9800 at 906.64 ppm) and
   convergence takes up to about 18,000 model years at 903 ppm and roughly
   40,000 at 905.8 ppm and 70,000 at 906.64 ppm, so
-  the Attractors.jl default of 10,000 is not sufficient there;
+  the Attractors.jl default of 10,000 is not sufficient there. A second sweep
+  (`scripts/amoc3box_finite_horizon_resilience.jl`) repeats basin stability,
+  mean convergence time and minimal critical shock with a 5000-year cutoff,
+  on the same attractors and seeded initial conditions;
 - distance object: `StrictlyMinimumDistance()`;
 - proximity threshold: `epsilon = 0.005` internal salinity units, i.e. `0.05 psu`.
 
@@ -302,7 +308,11 @@ The synthesis CSV exports the following measures for the AMOC-on attractor:
 - `amoc_strength_sv`: AMOC strength in Sv.
 - `characteristic_return_time`: Attractors.jl characteristic return time.
 - `local_resilience`: computed as `1 / characteristic_return_time`.
-- `mean_convergence_time`: mean convergence time for sampled initial conditions.
+- `mean_convergence_time`: mean first-entry time into the `epsilon`-neighbourhood
+  over the initial conditions that converge to the AMOC-on attractor. Attractors.jl
+  divides the summed convergence times by the number of *all* samples, so the
+  export divides its value by `basin_stability` (`paper_measure_curve` in
+  `src/resilience_sweep.jl`; exact for the uniform weighting used).
 - `basin_stability`: fraction of sampled initial conditions assigned to the
   AMOC-on attractor.
 - `minimal_critical_shock_magnitude`: smallest sampled state-space distance from

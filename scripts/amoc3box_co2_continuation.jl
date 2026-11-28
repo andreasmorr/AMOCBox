@@ -28,35 +28,15 @@ using DrWatson
 include(srcdir("used_dynamical_systems.jl"))
 include(srcdir("attractor_centered_stability.jl"))
 include(srcdir("co2_continuation_config.jl"))
+include(srcdir("resilience_sweep.jl"))   # make_co2_pcurve, find_on_id, resilience_sweep, ...
 
 using DynamicalSystems
 using Attractors
 using Statistics
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Build the multi-parameter curve
+# Build the multi-parameter curve (make_co2_pcurve in src/resilience_sweep.jl)
 # ─────────────────────────────────────────────────────────────────────────────
-
-"""
-    make_co2_pcurve(p1x, p2x, t_values) → Vector{Vector{Pair{Int,Float64}}}
-
-Return a parameter curve for `global_continuation`.  Each element is a list of
-`(index => value)` pairs covering every parameter that differs between `p1x`
-and `p2x`.  At step t the parameter vector is:
-
-    params(t) = p1x + t * (p2x - p1x)
-"""
-function make_co2_pcurve(p1x, p2x, t_values)
-    # Which parameter indices actually change?
-    changing = findall(i -> p1x[i] != p2x[i], eachindex(p1x))
-
-    pcurve = Vector{Vector{Pair{Int,Float64}}}(undef, length(t_values))
-    for (k, t) in enumerate(t_values)
-        p_t = p1x .+ t .* (p2x .- p1x)
-        pcurve[k] = [i => p_t[i] for i in changing]
-    end
-    return pcurve
-end
 
 const pcurve     = make_co2_pcurve(amoc_params_1xco2, amoc_params_2xco2, T_VALUES)
 
@@ -78,29 +58,6 @@ recurrence_kw = Dict(
     :consecutive_attractor_steps => 1_000,
     :consecutive_basin_steps     => 1_000,
 )
-
-proximity_options = (;
-    Ttr                    = 0.0,
-    Δt                     = 1.0,
-    stop_at_Δt             = true,
-    horizon_limit          = 1e2,
-    consecutive_lost_steps = CONSECUTIVE_LOST_STEPS,   # see src/co2_continuation_config.jl
-)
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Identify AMOC-on attractor ID (highest overturning strength at t=0)
-# ─────────────────────────────────────────────────────────────────────────────
-
-function find_on_id(attractors_cont, params_base)
-    for atts in attractors_cont
-        isempty(atts) && continue
-        id_q = [(id, amoc_strength(vec(mean(Matrix(att); dims = 1)), params_base))
-                for (id, att) in atts if !isempty(att)]
-        isempty(id_q) && continue
-        return id_q[argmax(last.(id_q))][1]
-    end
-    return 1  # fallback
-end
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Run (or load cached) continuation + stability measures
@@ -127,18 +84,10 @@ data, _ = produce_or_load(
 
     nls_measures = if COMPUTE_STABILITY
         @info "Computing stability measures along continuation (attractor-centred sampling)..."
-        stability_measures_attractor_centered(
-            ds, attractors_cont, pcurve, on_id_inner;
-            grid_delta               = 0.2,   # ±2 psu in model units
-            grid_step                = 0.02,  # same resolution as the global grid
-            ε                        = proximity.ε,
-            weighting_distribution   = Attractors.EverywhereUniform(),
-            finite_time              = FINITE_TIME,
-            distance                 = StrictlyMinimumDistance(),
-            samples_per_parameter    = RESILIENCE_SAMPLES,
-            proximity_mapper_options = proximity_options,
-            seed                     = SEED,   # step i uses SEED + i
-        )
+        # Same settings as amoc3box_finite_horizon_resilience.jl, which repeats
+        # the sweep with a finite convergence cutoff (src/resilience_sweep.jl).
+        resilience_sweep(ds, attractors_cont, pcurve, on_id_inner, proximity.ε;
+                         cutoff_years = CONSECUTIVE_LOST_STEPS)
     else
         Dict{String, Any}()
     end
@@ -154,11 +103,7 @@ n_steps         = length(T_VALUES)
 on_id = find_on_id(attractors_cont, copy(amoc_params_1xco2))
 
 # Last step at which the on-state attractor is still present
-last_on = something(
-    findlast(i -> haskey(attractors_cont[i], on_id) &&
-                  !isempty(attractors_cont[i][on_id]), 1:n_steps),
-    n_steps,
-)
+last_on = last_on_step(attractors_cont, on_id)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # AMOC strength curve along t
@@ -193,21 +138,6 @@ function amoc_q_along_pcurve(attractors_cont, pcurve, params_base)
 end
 
 q_curve = amoc_q_along_pcurve(attractors_cont, pcurve, copy(amoc_params_1xco2))
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Helper: extract one measure curve
-# ─────────────────────────────────────────────────────────────────────────────
-
-function measure_curve(nls_measures, measure_name, attractor_id, n_steps)
-    out = fill(NaN, n_steps)
-    !haskey(nls_measures, measure_name) && return out
-    per_step = nls_measures[measure_name]
-    for (i, d) in enumerate(per_step)
-        i > n_steps && break
-        haskey(d, attractor_id) && (out[i] = d[attractor_id])
-    end
-    return out
-end
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Summary
@@ -267,7 +197,7 @@ const CSV_MEASURES = [
 
 if COMPUTE_STABILITY
     for mname in CSV_MEASURES
-        cv = measure_curve(nls_measures, mname, on_id, n_steps)
+        cv = paper_measure_curve(nls_measures, mname, on_id, n_steps)   # see src/resilience_sweep.jl
         for (i, co2) in enumerate(CO2_VALUES)
             if !isnan(cv[i]) && i <= last_on
                 push!(rows, (co2, T_VALUES[i], mname, cv[i], "on"))

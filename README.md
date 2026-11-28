@@ -15,19 +15,23 @@ The model is parametrised for 1×CO₂ (280 ppm, pre-industrial) and 2×CO₂ (5
 AMOCBox/
 ├── scripts/
 │   ├── amoc3box_co2_continuation.jl   # Global continuation along CO₂ parameter curve
+│   ├── amoc3box_finite_horizon_resilience.jl # Same resilience sweep with a 5000-yr cutoff
 │   ├── amoc3box_export_paper_data.jl  # Export CSVs for paper figures
 │   └── plotting_paper.py              # Paper figure (reads exported CSVs)
 ├── src/
 │   ├── used_dynamical_systems.jl      # Box model definitions and CO₂-continuation constructor
 │   ├── co2_continuation_config.jl     # Shared t grid, sample sizes and cache configuration
+│   ├── resilience_sweep.jl            # Shared sweep settings and continuation helpers
 │   └── attractor_centered_stability.jl # Custom stability measures with per-step centred sampling
 ├── data/
 │   ├── co2_continuation/              # Cached results from CO₂ continuation runs (.jld2)
+│   ├── co2_continuation_finite_horizon/ # Cached finite-cutoff resilience sweeps (.jld2)
 │   └── paper/                         # CSV exports for plotting
 │       ├── basin_{co2}ppm.csv              # 60×60 basin label grid (one per t step)
 │       ├── trajectories_{co2}ppm.csv       # Perturbed IC trajectories (one per t step)
 │       ├── attractors_{co2}ppm.csv         # Attractor positions in salinity space (one per t step)
-│       └── resilience_vs_co2_boxmodel.csv  # Resilience measures vs CO₂
+│       ├── resilience_vs_co2_boxmodel.csv  # Resilience measures vs CO₂ (100 000-yr cutoff)
+│       └── resilience_vs_co2_boxmodel_T5000.csv # Cutoff-dependent measures, 5000-yr cutoff
 ├── plots/
 │   └── amocbox_paper.png              # Output paper figure (300 dpi PNG)
 └── Project.toml
@@ -43,7 +47,11 @@ Runs global attractor continuation along `params(t) = params_1x + t * (params_2x
 
 **Attractor-centred sampling**: the resilience measures use a custom function (`src/attractor_centered_stability.jl`) rather than `Attractors.stability_measures_along_continuation`. At each continuation step the centroid of the AMOC-on attractor is computed, and initial conditions for the stability measures are drawn uniformly from a ±2 psu box around that centroid (±0.2 in model units, where 1 model unit = 10 psu). This ensures the perturbation experiment is always physically anchored to the current on-state position as it drifts with CO₂, rather than sampling from a fixed global grid.
 
-**Resilience measures exported to CSV**: `characteristic_return_time`, `local_resilience` (= 1/`characteristic_return_time`, the primary local-resilience metric for the synthesis figure), `mean_convergence_time`, `basin_stability`, `minimal_critical_shock_magnitude`.
+**Resilience measures exported to CSV**: `characteristic_return_time`, `local_resilience` (= 1/`characteristic_return_time`, the primary local-resilience metric for the synthesis figure), `mean_convergence_time` (mean over the initial conditions that converge to the on-state; the Attractors.jl value, which is averaged over all samples, is divided by `basin_stability`), `basin_stability`, `minimal_critical_shock_magnitude`.
+
+### `amoc3box_finite_horizon_resilience.jl`
+
+Repeats the resilience sweep with a finite convergence cutoff (default `FINITE_HORIZON_YEARS = 5000`, the analysis horizon of the Boussinesq and CLIMBER-X experiments; another value can be passed as the first argument). It loads the attractors from the continuation cache and uses the same seeded initial conditions and settings (`resilience_sweep` in `src/resilience_sweep.jl`), so only the cutoff differs: an initial condition counts as converged only if it enters an ε-neighbourhood within the cutoff, and is otherwise labelled unassigned (-1). Writes `data/paper/resilience_vs_co2_boxmodel_T5000.csv` with `basin_stability`, `mean_convergence_time` and `minimal_critical_shock_magnitude`, shown as dashed 3-box lines in the synthesis figure.
 
 ### `amoc3box_export_paper_data.jl`
 
@@ -88,10 +96,13 @@ From the project root:
 # 1. Run continuation analysis (also exports resilience_vs_co2_boxmodel.csv)
 julia --project scripts/amoc3box_co2_continuation.jl
 
-# 2. Export paper data (basin grids, trajectories, attractors for all t steps)
+# 2. Repeat the resilience sweep with a 5000-year convergence cutoff
+julia --project scripts/amoc3box_finite_horizon_resilience.jl
+
+# 3. Export paper data (basin grids, trajectories, attractors for all t steps)
 julia --project scripts/amoc3box_export_paper_data.jl
 
-# 3. Generate paper figure
+# 4. Generate paper figure
 python scripts/plotting_paper.py
 ```
 
