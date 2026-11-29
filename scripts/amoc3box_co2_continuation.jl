@@ -19,8 +19,7 @@ Attractors are tracked by global continuation; stability / resilience measures
 are computed at each step and exported for the paper synthesis figure.
 
 New calculations use the Attractors 2.0.5 cache namespace and write review exports
-to data/exports/attractors-2.0.5. AMOCBOX_CACHE_SOURCE=paper-v1 only loads existing
-legacy caches and writes data/exports/paper-v1; it never recomputes legacy data.
+to data/exports/attractors-2.0.5.
 Canonical data/paper files require a separate, deliberate publication step.
 After recurrence matching, small candidate clouds are replaced by singleton
 references only when root, stability, branch, and trajectory checks pass.

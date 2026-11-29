@@ -28,8 +28,7 @@ function full_suite_arguments(args)
 end
 
 function prepare_fresh_run(run_root)
-    get(ENV, "AMOCBOX_CACHE_SOURCE", "attractors-2.0.5") == "attractors-2.0.5" ||
-        error("A full fresh run requires Attractors 2.0.5, never paper-v1 cache access.")
+    pkgversion(Attractors) == v"2.0.5" || error("A full fresh run requires Attractors 2.0.5.")
     if ispath(run_root)
         isdir(run_root) && isempty(readdir(run_root)) ||
             error("Refusing to reuse a nonempty run path: $run_root")
@@ -194,7 +193,7 @@ function run_full_suite(; run_id, runs_dir = joinpath(FULL_SUITE_REPOSITORY, "da
             redirect_stdout(log) do
                 redirect_stderr(log) do
                     with_logger(SimpleLogger(log)) do
-                        withenv("AMOCBOX_RUN_ROOT" => run_root, "AMOCBOX_CACHE_SOURCE" => "attractors-2.0.5",
+                        withenv("AMOCBOX_RUN_ROOT" => run_root,
                                 "AMOCBOX_SHOW_PROGRESS" => "false") do
                             Pkg.activate(source; io = log)
                             config = _suite_module(:SuiteSettings, joinpath(source, "src", "co2_continuation_config.jl"))

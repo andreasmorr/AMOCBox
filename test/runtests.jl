@@ -1,6 +1,6 @@
 # Run from AMOCBox with: julia --project=. --startup-file=no test/runtests.jl
 # These checks never write experiment caches, exports, or figures.
-using Test, Random, Statistics
+using Test, Random, Statistics, TOML, SHA
 using DrWatson, JLD2, Attractors, DynamicalSystems
 
 const TEST_ROOT = normpath(joinpath(@__DIR__, ".."))
@@ -12,6 +12,20 @@ include(joinpath(TEST_ROOT, "src", "resilience_sweep.jl"))
 include(joinpath(TEST_ROOT, "src", "attractors_v2_compat.jl"))
 include(joinpath(TEST_ROOT, "src", "experiment_io.jl"))
 
+# Preserve the real small-cloud cases from the completed current calculation.
+function current_run_raw_attractors()
+    run_root = joinpath(TEST_ROOT, "data", "runs", "full_v2_20261128")
+    manifest = TOML.parsefile(joinpath(run_root, "run_manifest.toml"))
+    manifest["status"] == "complete" || error("The test reference run is incomplete.")
+    isfile(joinpath(run_root, "completion.json")) || error("The test reference run has no completion marker.")
+    relative = only(filter(path -> startswith(path, "cache/co2_continuation/"),
+        collect(keys(manifest["cache_sha256"]))))
+    path = joinpath(run_root, relative)
+    bytes2hex(sha256(read(path))) == manifest["cache_sha256"][relative] ||
+        error("The test reference cache failed its integrity check.")
+    return JLD2.load(path, "raw_attractors_cont")
+end
+
 contraction_rule(u, p, t) = p[1] * u
 contraction_system() = DeterministicIteratedMap(contraction_rule, SVector(1.0, 0.0), [0.5])
 origin_attractor() = Dict(1 => StateSpaceSet([SVector(0.0, 0.0)]))
@@ -20,36 +34,47 @@ function contraction_mapper(cutoff)
         ε = 0.2, Δt = 1, Ttr = 0, consecutive_lost_steps = cutoff)
 end
 
-@testset "Attractors 2.0.5 migration" begin
+@testset "Attractors 2.0.5 analysis" begin
     @test pkgversion(Attractors) == v"2.0.5"
 
-    @testset "Version-separated caches and read-only legacy access" begin
-        missing_config = Dict("migration_test_missing_cache" => true)
-        withenv("AMOCBOX_CACHE_SOURCE" => nothing) do
-            @test selected_cache_source() == "attractors-2.0.5"
+    @testset "Current caches and isolated run paths" begin
+        missing_config = Dict("test_missing_cache" => true)
+        withenv("AMOCBOX_RUN_ROOT" => nothing) do
             @test experiment_cache_directory("co2_continuation") ==
                 joinpath(TEST_ROOT, "data", "co2_continuation", "attractors-2.0.5")
             @test experiment_output_directory() ==
                 joinpath(TEST_ROOT, "data", "exports", "attractors-2.0.5")
             @test_throws ErrorException load_experiment_cache("co2_continuation", missing_config)
         end
-        withenv("AMOCBOX_CACHE_SOURCE" => "paper-v1") do
-            @test experiment_cache_directory("co2_continuation") ==
-                joinpath(TEST_ROOT, "data", "co2_continuation")
-            @test experiment_output_directory() == joinpath(TEST_ROOT, "data", "exports", "paper-v1")
-            computed = Ref(false)
-            @test_throws ErrorException experiment_cache(
-                () -> (computed[] = true), "co2_continuation", missing_config)
-            @test !computed[]
-            @test_throws ErrorException require_fresh_export_source()
+        mktempdir() do run_root
+            withenv("AMOCBOX_RUN_ROOT" => run_root) do
+                @test experiment_cache_directory("co2_continuation") ==
+                    joinpath(run_root, "cache", "co2_continuation")
+                @test experiment_output_directory() == joinpath(run_root, "exports")
+                @test_throws ErrorException load_experiment_cache("co2_continuation", missing_config)
+                fixture = Dict("test_fixture" => true)
+                computed = Ref(0)
+                data, path = experiment_cache("co2_continuation", fixture) do _
+                    computed[] += 1
+                    Dict{String, Any}("value" => 17)
+                end
+                loaded, loaded_path = experiment_cache("co2_continuation", fixture) do _
+                    error("An existing current cache should be loaded.")
+                end
+                @test computed[] == 1
+                @test data["value"] == loaded["value"] == 17
+                @test path == loaded_path
+                @test dirname(path) == experiment_cache_directory("co2_continuation")
+                @test first(load_experiment_cache("co2_continuation", fixture))["value"] == 17
+            end
         end
-        withenv("AMOCBOX_CACHE_SOURCE" => "invalid") do
-            @test_throws ArgumentError selected_cache_source()
+        withenv("AMOCBOX_RUN_ROOT" => "relative/path") do
+            @test_throws ArgumentError experiment_run_root()
         end
         @test_throws ArgumentError experiment_cache_directory("invalid")
     end
 
-    @testset "Legacy seeded initial-condition sequence" begin
+    @testset "Seeded initial-condition sequence" begin
         grid = (range(-0.3, 0.1; step = 0.02), range(0.7, 1.1; step = 0.02))
         sampler = seeded_box_sampler(grid, SEED + 48)
         rng = Xoshiro(SEED + 48)
@@ -152,11 +177,8 @@ end
 
     @testset "AMOC cached-reference smoke checks" begin
         # Exercise real model states, including the two extended references near
-        # Hopf. This checks migration mechanics, not their scientific validity.
-        cache_path = joinpath(TEST_ROOT, "data", "co2_continuation",
-            savename(continuation_config(legacy = true), "jld2"))
-        data = JLD2.load(cache_path)
-        attractors = data["attractors_cont"]
+        # Hopf. This checks accumulator mechanics using the raw search output.
+        attractors = current_run_raw_attractors()
         on_id = find_on_id(attractors, copy(amoc_params_1xco2))
         pcurve = make_co2_pcurve(amoc_params_1xco2, amoc_params_2xco2, T_VALUES)
         for ppm in [280.0, 448.0, 903.0, 905.8, 906.64]

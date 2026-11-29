@@ -11,8 +11,7 @@ one set of CSVs per step, tagged by the rounded CO₂ value:
     data/exports/attractors-2.0.5/trajectories_{co2}ppm.csv  — traj_id, time, S_N, S_T, q
     data/exports/attractors-2.0.5/attractors_{co2}ppm.csv    — state, S_N, S_T, q
 
-Canonical data/paper files are never replaced. This script requires the v2
-source; paper-v1 load-only mode is reserved for cached metric exports.
+Canonical data/paper files are never replaced. This script uses Attractors 2.0.5.
 
 Attractor locations are taken directly from the continuation cache (no fresh
 attractor search per step).  Basin grids and trajectories are computed fresh.
@@ -189,7 +188,7 @@ end
 # ─────────────────────────────────────────────────────────────────────────────
 
 function main()
-    require_fresh_export_source()
+    require_current_attractors()
     mkpath(experiment_output_directory())
 
     # ── Load continuation results from cache ─────────────────────────────────

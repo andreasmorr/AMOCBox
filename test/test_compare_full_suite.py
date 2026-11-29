@@ -93,7 +93,7 @@ class ComparisonTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "not certified complete"):
                 self.compare()
 
-    def test_legacy_diagnostics_can_omit_state_and_transport(self):
+    def test_reference_diagnostics_can_omit_state_and_transport(self):
         path = self.old_diagnostics / "raw_attractor_points.csv"
         frame = pd.read_csv(path).drop(columns=["state", "q_sv"])
         frame.to_csv(path, index=False)

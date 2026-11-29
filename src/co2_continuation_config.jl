@@ -130,15 +130,15 @@ attractor_search_settings() = Dict(
 )
 
 """
-    continuation_config(; legacy=false) → Dict
+    continuation_config() → Dict
 
 Configuration passed to DrWatson's `produce_or_load`. Every entry is a scalar
 or string so that DrWatson includes it in the cache file name; in particular
 `T_refine` makes the cache name change whenever the refinement points change.
 The compact `search` signature also separates settings for automatic attractor
-refinement. `legacy=true` reproduces the original paper-cache filename only.
+refinement.
 """
-function continuation_config(; legacy::Bool = false)
+function continuation_config()
     config = Dict(
     "T_start"              => T_START,
     "T_end"                => T_END,
@@ -150,7 +150,7 @@ function continuation_config(; legacy::Bool = false)
     "compute_stability"    => COMPUTE_STABILITY,
     "seed"                 => SEED,
     "consecutive_lost_steps" => CONSECUTIVE_LOST_STEPS,
+    "search" => attractor_search_signature(),
     )
-    legacy || (config["search"] = attractor_search_signature())
     return config
 end

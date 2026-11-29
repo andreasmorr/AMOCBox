@@ -27,8 +27,7 @@ Run from the AMOCBox directory after amoc3box_co2_continuation.jl:
 
 Writes data/exports/attractors-2.0.5/resilience_vs_co2_boxmodel_T<cutoff_years>.csv
 and caches the measures under data/co2_continuation_finite_horizon/attractors-2.0.5/.
-AMOCBOX_CACHE_SOURCE=paper-v1 only loads existing legacy caches and writes review
-exports to data/exports/paper-v1. Canonical data/paper files are never replaced here.
+Canonical data/paper files are never replaced here.
 """
 
 using DrWatson

@@ -1,0 +1,19 @@
+{
+  "experiment_run_id": "full_v2_20261128",
+  "package_versions": {
+    "Attractors": "2.0.5",
+    "DynamicalSystems": "3.7.0"
+  },
+  "experiment_provenance": "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/provenance.json",
+  "source_files_sha256": {
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/basin_280ppm.csv": "1c91bb0e16d3bf9fd52ebe624f9c658ba390eeb8876b50c052d4c12eb63f3690",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/trajectories_280ppm.csv": "80d2f0b2bd6ce3703e67f5871a47ea11941e0fec2ab75e4741ad3d8bc8b93127",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_280ppm.csv": "ab25982294df6e0055b17e96cf8d56afaf9803bb7bdc10521e459495aacd7e4a",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/basin_448ppm.csv": "a1b5dd2ce6a0e72eb1f9e86ee5e359b89336be6734481223797486592baadc67",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/trajectories_448ppm.csv": "65959fd2bab570301b5dcb0441ac497beaa410623fa204d418033317450c949a",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/attractors_448ppm.csv": "f63043a6d54d30a59a6229d004dbb4e0ba8a80cadeb9627d8dc57e50daafb282",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/provenance.json": "cf7e779fe83535f5cd1857798e6e7196251cdce11230784ea5dba40bc484e1a1",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/scripts/plotting_paper.py": "5386de070d9ac853fc9b18e6d4ed519803ff6d39c72186c65bcdedbd3cdf75dd",
+    "/Users/andreasmorr/Projects/AMOCResilience/amoc_plot_style.py": "fce54db49f34b0d915374cc01d0b5a9a38792bdca60700ae135bd8c316281ebb"
+  }
+}

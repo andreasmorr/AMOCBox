@@ -1,11 +1,11 @@
+source_git_commit = "58c8cbdc2338e4b515fa6e75752b9681669b7a13"
+source_git_path = "data/runs/full_v2_20261128/source"
+execution_manifest_git_path = "data/runs/full_v2_20261128/run_manifest.toml"
+execution_manifest_sha256 = "8edac854c28243ac1b25f9ffe249a7972951302a07250439e11e4dbde357b1f7"
 completed_stages = ["baseline", "finite_horizon", "basins_and_trajectories"]
 finished_utc = "2026-11-28T19:33:34Z"
-git_head = "48d61610f72206f873ce58f1d2a994715ec4ddfe"
-git_status = """ M .gitignore\n M PAPERINFO.md\n M Project.toml\n M README.md\n M data/paper/resilience_vs_co2_boxmodel.csv\n M plots/amocbox_paper.pdf\n M plots/amocbox_paper.png\n M scripts/amoc3box_co2_continuation.jl\n M scripts/amoc3box_export_paper_data.jl\n M scripts/amoc3box_finite_horizon_resilience.jl\n M scripts/plotting_paper.py\n M src/attractor_centered_stability.jl\n M src/co2_continuation_config.jl\n M src/resilience_sweep.jl\n M src/used_dynamical_systems.jl\n?? Manifest.toml\n?? data/runs/\n?? environments/\n?? scripts/compare_full_suite.py\n?? scripts/run_full_suite.jl\n?? src/attractor_refinement.jl\n?? src/attractors_v2_compat.jl\n?? src/experiment_io.jl\n?? test/"""
 julia_version = "1.11.7"
 run_id = "full_v2_20261128"
-run_root = "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/runs/full_v2_20261128"
-source_snapshot = "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/runs/full_v2_20261128/source"
 started_utc = "2026-11-28T17:59:45Z"
 status = "complete"
 wall_seconds = 5628.993348416

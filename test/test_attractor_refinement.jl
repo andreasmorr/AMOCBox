@@ -29,11 +29,10 @@ end
 @testset "Automatic fixed-point refinement" begin
     @testset "Search settings are part of the new cache identity" begin
         current = continuation_config()
-        legacy = continuation_config(legacy = true)
         signature = attractor_search_signature()
-        @test length(current) == length(legacy) + 1
-        @test all(current[key] == value for (key, value) in legacy)
-        @test signature in values(current)
+        @test current["search"] == signature
+        @test current["continuation_samples"] == CONTINUATION_SAMPLES
+        @test current["resilience_samples"] == RESILIENCE_SAMPLES
         @test signature != attractor_search_signature(;
             recurrence = merge(recurrence_options(), (; consecutive_attractor_steps = 2000)))
         @test signature != attractor_search_signature(;
@@ -155,10 +154,7 @@ end
     end
 
     @testset "AMOC roots near Hopf are refined and remain stable" begin
-        cache_path = joinpath(TEST_ROOT, "data", "co2_continuation",
-            savename(continuation_config(legacy = true), "jld2"))
-        data = JLD2.load(cache_path)
-        attractors = data["attractors_cont"]
+        attractors = current_run_raw_attractors()
         on_id = find_on_id(attractors, copy(amoc_params_1xco2))
         pcurve = make_co2_pcurve(amoc_params_1xco2, amoc_params_2xco2, T_VALUES)
         # Independently solved reference roots, checked against the model rule.

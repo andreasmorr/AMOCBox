@@ -90,7 +90,7 @@ end
 the initial conditions that converge to `attractor_id`, the convergence time
 defined in the paper.
 
-Attractors.jl (checked for v1.36; unchanged in v2.0) accumulates `w * t / N` over
+Attractors.jl 2.0.5 accumulates `w * t / N` over
 the initial conditions of a basin and divides by the total weight of *all*
 samples, so its `mean_convergence_time` is the basin fraction times the mean
 over the converged initial conditions. With the uniform weighting used here

@@ -142,14 +142,14 @@ function stability_measures_attractor_centered(
     return transposed
 end
 
-"""Legacy uniform continuous box sampler, with the same Xoshiro seed and draw order."""
+"""Uniform continuous box sampler with an explicit Xoshiro seed and draw order."""
 function seeded_box_sampler(grid, seed::Union{Int, Nothing})
     sampler, = isnothing(seed) ? statespace_sampler(grid) : statespace_sampler(grid, seed)
     return sampler
 end
 
 """
-Finalize with v1 paper semantics for known but unsampled attractors.
+Finalize metrics for all known attractors, including zero-return basins.
 
 Attractors 2.0.5 restricts nonlocal dictionaries to observed labels. A known
 attractor receiving no returns still has zero basin fraction and a finite

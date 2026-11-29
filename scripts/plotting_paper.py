@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import sys
 import argparse
+import hashlib
+import json
 from pathlib import Path
 
 import matplotlib
@@ -180,6 +182,21 @@ def main(data_dir: Path = DATA_DIR, output_dir: Path = PLOTS_DIR,
 
     out_path = output_dir / "amocbox_paper.png"
     save_paper_figure(fig, out_path)
+    sources = [data_dir / f"{family}_{scenario}.csv"
+               for scenario, _ in SCENARIOS
+               for family in ("basin", "trajectories", "attractors")]
+    experiment_path = data_dir / "provenance.json"
+    experiment = json.loads(experiment_path.read_text()) if experiment_path.is_file() else {}
+    if experiment_path.is_file():
+        sources.append(experiment_path)
+    sources.extend([Path(__file__), UMBRELLA / "amoc_plot_style.py"])
+    out_path.with_suffix(".json").write_text(json.dumps({
+        "experiment_run_id": experiment.get("run_id"),
+        "package_versions": experiment.get("package_versions", {}),
+        "experiment_provenance": str(experiment_path.resolve()) if experiment else None,
+        "source_files_sha256": {str(path.resolve()): hashlib.sha256(path.read_bytes()).hexdigest()
+                                for path in sources},
+    }, indent=2) + "\n")
     if publish:
         publish_paper_figure(out_path)
     print(f"Figure saved: {out_path} (+ .pdf)")
