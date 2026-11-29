@@ -11,6 +11,13 @@ experiment.
 If this file conflicts with `../paper/main.tex`, prefer this file for the AMOCBox
 experiment setup.
 
+The canonical numerical paper results were produced with Attractors 1.36.0.
+The default source/environment now targets Attractors 2.0.5, while the original
+environment is preserved in `environments/paper-v1/`. The upgrade does not change
+the provenance of existing scientific values. The full v2 suite
+`full_v2_20261128` is complete, but its exports remain a separate candidate
+dataset; the paper still uses the previous `data/paper/` results.
+
 ## Module Role In The Paper
 
 AMOCBox provides the conceptual-model member of the AMOC resilience hierarchy. It
@@ -29,6 +36,7 @@ The submodule contributes:
 
 The implemented experiment is defined by:
 
+- `scripts/run_full_suite.jl`
 - `scripts/amoc3box_co2_continuation.jl`
 - `scripts/amoc3box_finite_horizon_resilience.jl`
 - `scripts/amoc3box_export_paper_data.jl`
@@ -37,6 +45,9 @@ The implemented experiment is defined by:
 - `src/attractor_centered_stability.jl`
 - `src/co2_continuation_config.jl`
 - `src/resilience_sweep.jl`
+- `src/experiment_io.jl`
+- `src/attractors_v2_compat.jl`
+- `src/attractor_refinement.jl`
 
 Primary paper-facing outputs are in:
 
@@ -47,6 +58,32 @@ Primary paper-facing outputs are in:
 - `data/paper/attractors_{co2}ppm.csv`
 - `plots/amocbox_paper.png`
 
+The complete fresh workflow is
+`julia --project=. --startup-file=no scripts/run_full_suite.jl`
+from the AMOCBox root. It runs the 52-step discovery and verification, the
+100,000-year and 5000-year resilience sweeps, and the basin/trajectory exports
+in one Julia process using a frozen source/environment snapshot. Results are
+isolated in `data/runs/<run-id>/`, including caches, exports, diagnostics and a
+provenance manifest; a nonempty run directory cannot be reused. The
+`completion.json` marker is created only after all stages and export checks
+pass. Candidate inspection/comparison follows completion. The manuscript
+continues to consume `data/paper/` until a completed comparison supports
+deliberate adoption of the new results.
+
+The Attractors 2.0.5 run
+[`full_v2_20261128`](data/runs/full_v2_20261128/) completed all three stages in
+about 94 minutes and passed the export checks: 146 CSVs, 48 on-state CO2 levels,
+289 baseline metric rows and 144 finite-horizon rows. The verified fixed-point
+references provide finite characteristic return times and local resilience at
+905.8 and 906.64 ppm, where the previous dataset had no values. At these two
+levels, the baseline mean convergence times change from approximately
+15,085 to 17,497 years and 20,760 to 25,730 years; the 5000-year basin fractions
+change from 0.0194 to 0.0081 and 0.0125 to 0.0049, respectively. The full
+[comparison report](data/runs/full_v2_20261128/comparison/comparison.json)
+supports the adoption review. These differences mean the previous results,
+environment and test fixtures are retained. Neither the canonical dataset nor
+the manuscript or figures has been replaced with these candidate results.
+
 ## Model State And Units
 
 The dynamical state is two-dimensional:
@@ -56,12 +93,12 @@ The dynamical state is two-dimensional:
 
 Internal state units are `100 * (S - S_0)`, with `S_0 = 0.035` in the parameter
 file convention. For paper plots, internal salinity `x` is displayed as
-`35 + 10*x` psu. Therefore:
+`35 + 10*x` g/kg. Therefore:
 
-- `1.0` internal salinity unit equals `10 psu`.
-- `0.1` internal salinity units equals `1 psu`.
-- `0.2` internal salinity units equals `2 psu`.
-- `0.005` internal salinity units equals `0.05 psu`.
+- `1.0` internal salinity unit equals `10 g/kg`.
+- `0.1` internal salinity units equals `1 g/kg`.
+- `0.2` internal salinity units equals `2 g/kg`.
+- `0.005` internal salinity units equals `0.05 g/kg`.
 
 The model also contains prescribed or diagnostic salinities for other boxes:
 
@@ -154,6 +191,40 @@ dS_T/dt = Y/V_T * (
 
 ## Numerical Solver And Attractor Search
 
+The default `Manifest.toml` fixes Julia 1.11.7, Attractors 2.0.5, and
+DynamicalSystems 3.7.0. The paper's original Julia environment is preserved in
+`environments/paper-v1/`: Julia 1.11.7, Attractors 1.36.0, and DynamicalSystems
+3.6.7, with exact dependency versions. For original reproduction, use the source
+at commit `48d61610f72206f873ce58f1d2a994715ec4ddfe` in an isolated checkout and
+restore the preserved Project/Manifest there before calling `Pkg.instantiate()`;
+see `environments/paper-v1/README.md`. Current v2 scripts and the v1 manifest are
+not a supported combination.
+
+The current API uses `BasinMapRecurrences`, `BasinMapProximity`,
+`StabilityQuantifiersAccumulator` and `RandomICsSampler`. The v1 names were
+`AttractorsViaRecurrences`, `AttractorsViaProximity` and
+`StabilityMeasuresAccumulator`, with a sampling function. The convergence cutoff
+and conditional-mean normalization described below are retained.
+
+New caches and exports are separated by package version; the paper continues to
+read `data/paper/`. The migration includes a narrow workaround for undefined
+sampler references in upstream Attractors 2.0.5's continuation function. A new
+continuation, both horizon sweeps and exports are required before results can
+be attributed to v2. Targeted compatibility checks do not constitute a full
+production rerun or resolve the near-Hopf reference issue described below.
+
+Before enabling fixed-point refinement, validation on 2026-11-28 passed
+83 migration tests. At six CO2 levels
+(280, 448, 896, 903, 905.8 and 906.64 ppm), 64 initial conditions per level
+with the original seed indices gave exact v1/v2 agreement for both horizons:
+384 initial-condition rows and 603 entries across all 17 metrics, including
+NaN/Inf values and IDs. A separate short continuation matched all 12 fraction
+rows and 16 attractor-point rows exactly; a reduced run of all three production
+scripts also passed. Existing production data/caches and the preserved v1
+Project/Manifest passed hash checks. This is targeted compatibility evidence,
+not evidence of equality after reference refinement, a full scientific rerun,
+or a validation of the legacy near-Hopf reference sets.
+
 The dynamical system is constructed as `CoupledODEs(amoc_rule, u0, params)` with:
 
 - solver: `Rosenbrock23()`,
@@ -175,10 +246,67 @@ The recurrence mapper options in the continuation script are:
 - `consecutive_lost_steps = 10000`,
 - `consecutive_recurrences = 10000`,
 - `consecutive_attractor_steps = 1000`,
-- `consecutive_basin_steps = 1000`.
+- `consecutive_basin_steps = 1000`,
+- `attractor_locate_steps = 1000`,
+- `store_once_per_cell = true`.
+
+These raw discovery settings are retained. A longer `Ttr` or larger
+`consecutive_recurrences` can delay premature detection of slow transients, but
+does not certify a fixed point. Increasing `attractor_locate_steps` alone does
+not remove early stored points: with `store_once_per_cell = true`, the first
+point in each visited cell is retained. Setting it to `false` stores additional
+points even for an equilibrium.
+
+The current workflow therefore performs guarded fixed-point verification after
+raw continuation and matching, before resilience estimation. Candidates have
+at most 16 points and diameter at most 0.05 model units (0.5 g/kg). Newton solves
+from the centroid and every distinct stored point must agree within `1e-8`
+model units, with residual at most `1e-12` and Newton correction at most `1e-10`.
+The root must remain within 0.05 model units of every raw point, preserve the
+AMOC-strength sign, and have all Jacobian eigenvalues strictly below `-1e-10`
+in real part. A centroid alone is never accepted as an equilibrium.
+
+Further integrations start from every non-exact raw point and from positive and
+negative coordinate probes of radius `1e-5` model units. Over a terminal window
+spanning at least one relaxation time and two linear oscillation periods, every
+tested trajectory must stay within both `1e-6` model units (`1e-5` g/kg) of the
+root and 1% of its initial distance. Verification lasts at least ten relaxation
+times, with extra time as needed for the required decay, and is capped at
+200,000 model years; absolute and relative solver tolerances are `1e-10`.
+Failed, ambiguous, unstable, or time-limited candidates retain their raw point
+sets. Distinct tracked IDs are not merged onto a shared root. This verification
+does not alter the 0.05 g/kg convergence threshold used for resilience metrics.
+
+New caches preserve `raw_attractors_cont`, the analysis references in
+`attractors_cont`, per-candidate `attractor_refinement_audit` records and
+`search_settings`. The audit records rejection reasons, root residuals and
+eigenvalues, and each trajectory's terminal-distance checks. A compact
+`search=fp1-...` signature hashes all recurrence/refinement settings and separates
+these caches from unrefined v2 results; the algorithm version must also be bumped
+when its logic changes. The finite-horizon sweep and basin/trajectory exports
+consume these same analysis references. Existing paper data remain unchanged
+until new candidate results are validated and adopted.
+
+`fractions_cont` retains the original recurrence-discovery fractions; refinement
+does not rerun discovery or matching. The paper's non-local metrics are instead
+computed in `nls_measures` from the separate attractor-centred ensemble using
+the verified analysis references.
+
+Refinement validation on 2026-11-28 passed 152 tests (83 migration and 69
+refinement). A fresh full 52-step continuation with 100 initial conditions per
+step reproduced the original raw references exactly; 95 of 97 candidates passed
+the guard, including all 48 on-states. The 905.8 and 906.64 ppm on-state sets
+changed from two and four points to verified singletons; the 903 ppm singleton
+was polished. Two already-singleton off-states at 784 and 798 ppm failed the
+strict contraction check and were preserved unchanged, as were all tested cycle
+counterexamples. A reduced three-script workflow (eight samples, two CO2 levels)
+passed, including JLD2 round-tripping of raw/refined references, audit and settings.
+These validation checks preceded the completed full suite described above and
+left the original production data unchanged. The refined references have not
+yet been adopted into the canonical paper results.
 
 The proximity threshold used by the main resilience calculation is
-`epsilon = 0.005` internal salinity units, i.e. `0.05 psu`.
+`epsilon = 0.005` internal salinity units, i.e. `0.05 g/kg`.
 
 ## CO2 Forcing Coordinate
 
@@ -214,11 +342,12 @@ Continuation settings (defined in `src/co2_continuation_config.jl`):
   (`t = 2.25`), where the on-state is no longer found. The on-state fixed point
   loses stability in a Hopf bifurcation (complex eigenvalue pair crossing the
   imaginary axis) at `t ≈ 2.2435` (≈ 908.2 ppm); beyond 906.64 ppm convergence
-  from the ±2 psu box exceeds the 100,000-year limit;
+  from the ±2 g/kg box exceeds the 100,000-year limit;
 - 52 continuation points in total: 49 regular points from 280 ppm to 952 ppm
   (14 ppm spacing) plus 903, 905.8 and 906.64 ppm.
 
-Paper-facing outputs:
+Current canonical paper outputs (the completed v2 candidate has additional local
+metrics at the last two on-state levels):
 
 - complete paper-facing resilience metrics are available from 280 ppm through
   906.64 ppm, corresponding to `t = 0.0` through `t = 2.238` (48 CO2 levels),
@@ -228,13 +357,24 @@ Paper-facing outputs:
   minimal-critical-shock panels (e, f), to show their eventual sharp decrease;
 - `amoc_strength_sv` in `resilience_vs_co2_boxmodel.csv` has one additional
   row at 910 ppm (`t = 2.25`). At that step only the off-state is found, so the
-  value (about -7.6 Sv) is the off-state overturning, although the row is
-  labelled `attractor = on`; the synthesis figure omits it;
+  value (about -7.6 Sv) is the off-state overturning, explicitly labelled
+  `attractor = off`; the synthesis figure excludes it from the on-state curve;
 - basin, trajectory, and attractor CSVs are exported from 280 ppm through
   906.64 ppm (file tags `906ppm`, `907ppm`).
 
 When writing the paper, do not state that all resilience metrics are available
 through 952 ppm.
+
+**Legacy results near the Hopf bifurcation:** the read-only audit of
+2026-11-28 found that the cached on-state references contain two points at
+905.8 ppm and four at 906.64 ppm. Both horizon sweeps centre their sampling box
+on the reference centroid and test proximity to the full saved point set.
+The reference spread is not negligible relative to the 0.05 g/kg threshold,
+so these last two levels must not be described as having been evaluated against
+a single verified fixed point. The completed v2 suite quantifies changes from
+using verified references, as summarized above. Automatic refinement does not
+retroactively correct the old cached references or the current paper metrics;
+adoption of the new results remains pending.
 
 ## CO2-Varying Parameters
 
@@ -263,7 +403,8 @@ Parameters that are unchanged between the 1xCO2 and 2xCO2 vectors include:
 ## Resilience Sampling
 
 The continuation first identifies attractors using `global_continuation` with
-`AttractorsViaRecurrences` and `AttractorSeedContinueMatch`.
+`BasinMapRecurrences` (`AttractorsViaRecurrences` in the original v1 run) and
+`AttractorSeedContinueMatch`.
 
 The AMOC-on attractor ID is chosen as the attractor with the highest AMOC
 strength at the first nonempty continuation step. Subsequent resilience metrics
@@ -274,15 +415,17 @@ attractor-search grid. Instead, it uses a custom attractor-centered sampler:
 
 - at each CO2 step, compute the centroid of the AMOC-on attractor;
 - build a local rectangular sampling box centered on that centroid;
-- half-width: `grid_delta = 0.2` internal salinity units, i.e. `+/-2 psu`;
+- half-width: `grid_delta = 0.2` internal salinity units, i.e. `+/-2 g/kg`;
 - grid spacing used to define the sampling region: `grid_step = 0.02` internal
-  salinity units, i.e. `0.2 psu`;
+  salinity units, i.e. `0.2 g/kg`;
 - random samples per parameter step: `RESILIENCE_SAMPLES = 10000`;
 - sampling distribution: `Attractors.EverywhereUniform()`;
 - random seeds: fixed for reproducibility; the global-continuation sampler uses
   `SEED = 1234` and the resilience sampler at continuation step `i` uses
   `SEED + i` (defined in `src/co2_continuation_config.jl`);
-- finite-time horizon for stability measures: `FINITE_TIME = 1000.0`;
+- auxiliary finite-time basin-stability horizon: `FINITE_TIME = 1000.0`;
+  this affects `finite_time_basin_stability`, not the convergence cutoff or the
+  paper's `basin_stability` and conditional mean convergence time;
 - convergence limit: `consecutive_lost_steps = 100_000` steps of `Delta t = 1`,
   i.e. an initial condition must come within `epsilon` of an attractor within
   100,000 model years, otherwise it is counted as unassigned. Near the end of
@@ -295,10 +438,10 @@ attractor-search grid. Instead, it uses a custom attractor-centered sampler:
   mean convergence time and minimal critical shock with a 5000-year cutoff,
   on the same attractors and seeded initial conditions;
 - distance object: `StrictlyMinimumDistance()`;
-- proximity threshold: `epsilon = 0.005` internal salinity units, i.e. `0.05 psu`.
+- proximity threshold: `epsilon = 0.005` internal salinity units, i.e. `0.05 g/kg`.
 
 This setup means that the reported non-local resilience metrics describe the
-AMOC-on basin in a local `+/-2 psu` salinity-perturbation box around the current
+AMOC-on basin in a local `+/-2 g/kg` salinity-perturbation box around the current
 on-state, not in a fixed global rectangle.
 
 ## Paper-Facing Metrics
@@ -323,12 +466,12 @@ Units and conversions:
 - `amoc_strength_sv` is in Sverdrups.
 - time metrics are in the model-year units used by the scripts.
 - salinity-distance metrics are in internal salinity units unless converted;
-  multiply by `10` to express them in psu.
+  multiply by `10` to express them in g/kg.
 
 For paper terminology:
 
 - `basin_stability` is the implemented basin-volume/basin-fraction metric within
-  the sampled `+/-2 psu` box.
+  the sampled `+/-2 g/kg` box.
 - `minimal_critical_shock_magnitude` is the implemented minimal-critical-shock
   proxy from the finite sample.
 - `local_resilience` is the inverse characteristic return time exported from the
@@ -342,15 +485,15 @@ figure with two CO2 columns: 280 ppm (`t = 0.0`, left) and 448 ppm
 (`t = 0.6`, right).
 
 - Top row (a, b): AMOC strength `q(t)` in Sv for four representative perturbed
-  trajectories (truncated to the first 3000 model years), plus dashed
+  trajectories (the first 2000 of the stored 3000 model years), plus dashed
   horizontal reference lines at the on-state (blue) and off-state (orange-red)
   equilibrium AMOC strengths.
 - Bottom row (c, d): the same trajectories in the `(S_N, S_T)` salinity plane,
-  with tick labels converted from internal units to psu. A `60 x 60` basin
-  grid, centred on the on-attractor over a ±2 psu window, is shaded by
+  with tick labels converted from internal units to g/kg. A `60 x 60` basin
+  grid, centred on the on-attractor over a ±2 g/kg window, is shaded by
   attractor: pale blue for the on-state basin and pale orange for the off-state
   basin. Trajectory start points are marked, and neighbourhood circles of
-  radius 0.05 psu are drawn around the on-state (blue) and off-state
+  radius 0.05 g/kg are drawn around the on-state (blue) and off-state
   (orange-red).
 
 The 3-box model is genuinely bistable across this forcing range, so both
@@ -373,15 +516,14 @@ For each exported CO2 level, `scripts/amoc3box_export_paper_data.jl` writes:
 
 The figure basin grid is centered on the on-attractor with:
 
-- grid half-width `BASIN_DELTA = 0.2` internal salinity units (`+/-2 psu`),
+- grid half-width `BASIN_DELTA = 0.2` internal salinity units (`+/-2 g/kg`),
 - grid resolution `GRID_RES = 60` in each direction.
 
-The four representative trajectories start near the four corners of this local
-box:
-
-- offset `0.8 * BASIN_DELTA = 0.16` internal salinity units,
-- equivalent to `+/-1.6 psu` from the on-attractor center in each plotted
-  salinity coordinate.
+The four representative trajectories start at salinity offsets
+`(Delta S_N, Delta S_T) = (−1.6,+1.6), (+1.6,+1.6), (−1.6,−1.6), (+1.6,−1.8)`
+g/kg from the on-attractor centre. The 1.6 g/kg offsets equal
+`0.8 * BASIN_DELTA = 0.16` internal units; the fourth trajectory's Tropical
+Atlantic offset is `−0.9 * BASIN_DELTA = −0.18` internal units.
 
 Trajectory output settings:
 
@@ -389,14 +531,17 @@ Trajectory output settings:
 - output interval `DT_TRAJ = 1.0` model year.
 
 The attractor-neighborhood circles drawn in the plot have radius `0.005`
-internal salinity units, i.e. `0.05 psu`.
+internal salinity units, i.e. `0.05 g/kg`.
 
 Implementation note: the export helper constructs systems through
 `amoc3box_at_t(t)`, whose proximity threshold is `epsilon = 0.01` internal units
 for the exported basin classification. The main resilience metrics use
-`epsilon = 0.005`. The exported basin classification uses the same convergence
-limit as the resilience metrics (`consecutive_lost_steps = 100_000`) and a
-transient `Ttr = 4000` for `t > 0`.
+`epsilon = 0.005`. The exported basin classification allows
+`consecutive_lost_steps = 100_000` checks after a transient `Ttr = 4000` for
+`t > 0`, hence up to 104,000 model years in total there. The resilience sweeps
+use `Ttr = 0`, so their 100,000- and 5000-year cutoffs are measured from the
+initial perturbation. The export threshold and transient are retained for
+comparison with the existing figure data.
 
 ## Recommended Paper Wording
 
@@ -408,7 +553,7 @@ Short methods wording:
 > labelled by the coordinate CO2(t) = 280 ppm + 280 ppm t. At each continuation
 > step, we identify the AMOC-on attractor as the attractor with the largest
 > overturning strength and evaluate resilience metrics from initial conditions
-> sampled uniformly in a +/-2 psu box centered on that attractor.
+> sampled uniformly in a +/-2 g/kg box centered on that attractor.
 
 Metric wording:
 
@@ -422,7 +567,7 @@ Figure-caption wording:
 
 > AMOCBox trajectories and basin geometry are shown at 280 ppm and 448 ppm along
 > the continuation. Phase-space axes are the North Atlantic and Tropical Atlantic
-> salinity coordinates, converted from internal anomaly units to psu by
+> salinity coordinates, converted from internal anomaly units to g/kg by
 > `S_plot = 35 + 10 S_internal`.
 
 ## Do Not Say

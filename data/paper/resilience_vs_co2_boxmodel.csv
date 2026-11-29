@@ -47,7 +47,7 @@ co2_ppm,t_param,measure,value,attractor
 903.0,2.225,amoc_strength_sv,6.464725768828286,on
 905.8,2.235,amoc_strength_sv,6.318797360378828,on
 906.64,2.238,amoc_strength_sv,6.278947408218453,on
-910.0,2.25,amoc_strength_sv,-7.575909284212166,on
+910.0,2.25,amoc_strength_sv,-7.575909284212166,off
 280.0,0.0,characteristic_return_time,99.9927743988994,on
 294.0,0.05,characteristic_return_time,100.51534452231353,on
 308.0,0.1,characteristic_return_time,101.0953469691068,on

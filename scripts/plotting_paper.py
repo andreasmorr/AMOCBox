@@ -17,6 +17,7 @@ Run from the AMOCBox submodule root or the project root:
 from __future__ import annotations
 
 import sys
+import argparse
 from pathlib import Path
 
 import matplotlib
@@ -54,7 +55,7 @@ SCENARIOS = [
     ("448ppm", 448),
 ]
 
-# Model salinity units -> psu: 0 -> 35 psu, a step of 0.1 -> 1 psu.
+# Model salinity units -> g/kg: 0 -> 35 g/kg, a step of 0.1 -> 1 g/kg.
 PSU_OFFSET, PSU_PER_MODEL_UNIT = 35.0, 10.0
 NEIGHBOURHOOD_PSU = 0.05     # = 0.005 model units
 N_TRAJECTORIES = 4
@@ -64,11 +65,11 @@ def to_psu(values):
     return PSU_OFFSET + PSU_PER_MODEL_UNIT * np.asarray(values, dtype=float)
 
 
-def load_scenario(scenario: str) -> dict | None:
+def load_scenario(scenario: str, data_dir: Path = DATA_DIR) -> dict | None:
     """Load all CSV data for one scenario. Returns None if files are missing."""
-    basin_path = DATA_DIR / f"basin_{scenario}.csv"
-    traj_path  = DATA_DIR / f"trajectories_{scenario}.csv"
-    attr_path  = DATA_DIR / f"attractors_{scenario}.csv"
+    basin_path = data_dir / f"basin_{scenario}.csv"
+    traj_path  = data_dir / f"trajectories_{scenario}.csv"
+    attr_path  = data_dir / f"attractors_{scenario}.csv"
 
     missing = [p for p in (basin_path, traj_path, attr_path) if not p.exists()]
     if missing:
@@ -91,9 +92,9 @@ def check_initial_conditions(df_trajs: pd.DataFrame, on_psu, scenario: str) -> N
         offset = (to_psu(start["S_N"]) - on_psu[0], to_psu(start["S_T"]) - on_psu[1])
         if not np.allclose(offset, (d_north, d_trop), rtol=0, atol=1e-6):
             raise ValueError(
-                f"[{scenario}] trajectory {k} starts at ({offset[0]:+.3f}, {offset[1]:+.3f}) psu "
+                f"[{scenario}] trajectory {k} starts at ({offset[0]:+.3f}, {offset[1]:+.3f}) g/kg "
                 f"from the on state, not at the paper perturbation "
-                f"({d_north:+.1f}, {d_trop:+.1f}) psu; re-export with amoc3box_export_paper_data.jl")
+                f"({d_north:+.1f}, {d_trop:+.1f}) g/kg; re-export with amoc3box_export_paper_data.jl")
 
 
 def basin_grid(df_basin: pd.DataFrame, on_centre) -> tuple:
@@ -115,16 +116,17 @@ def basin_grid(df_basin: pd.DataFrame, on_centre) -> tuple:
 # Main plotting
 # ---------------------------------------------------------------------------
 
-def main() -> None:
-    PLOTS_DIR.mkdir(parents=True, exist_ok=True)
+def main(data_dir: Path = DATA_DIR, output_dir: Path = PLOTS_DIR,
+         publish: bool = True) -> None:
+    output_dir.mkdir(parents=True, exist_ok=True)
 
     data = {}
     for scenario, _ in SCENARIOS:
-        d = load_scenario(scenario)
+        d = load_scenario(scenario, data_dir)
         if d is None:
             print(
                 f"\nRun amoc3box_export_paper_data.jl first to generate data "
-                f"in {DATA_DIR}."
+                f"in {data_dir}."
             )
             sys.exit(1)
         data[scenario] = d
@@ -170,18 +172,25 @@ def main() -> None:
     finish_model_figure(
         fig, axes_top, axes_bottom,
         titles=[co2_title(ppm) for _, ppm in SCENARIOS],
-        xlabel="North Atlantic salinity (psu)",
-        ylabel="Tropical Atlantic salinity (psu)",
+        xlabel="North Atlantic salinity (g/kg)",
+        ylabel="Tropical Atlantic salinity (g/kg)",
         states=[("On state", "on"), ("Off state", "off")],
         phase_xlim=xlim, phase_ylim=ylim,
     )
 
-    out_path = PLOTS_DIR / "amocbox_paper.png"
+    out_path = output_dir / "amocbox_paper.png"
     save_paper_figure(fig, out_path)
-    publish_paper_figure(out_path)
+    if publish:
+        publish_paper_figure(out_path)
     print(f"Figure saved: {out_path} (+ .pdf)")
     plt.close(fig)
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
+    parser.add_argument("--output-dir", type=Path, default=PLOTS_DIR)
+    parser.add_argument("--no-publish", action="store_true",
+                        help="Render candidate results without updating the paper figure.")
+    args = parser.parse_args()
+    main(args.data_dir, args.output_dir, publish=not args.no_publish)

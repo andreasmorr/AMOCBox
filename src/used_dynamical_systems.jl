@@ -27,14 +27,14 @@ using OrdinaryDiffEqRosenbrock
 #   V_S    - volume southern box (m³)
 #   V_IP   - volume Indo-Pacific box (m³)
 #   V_B    - volume deep box (m³)
-#   S_S    - salinity southern box (psu)
-#   S_IP   - salinity Indo-Pacific box (psu) [diagnostically determined]
-#   S_B    - salinity deep box (psu)
+#   S_S    - salinity southern box (kg/kg)
+#   S_IP   - salinity Indo-Pacific box (kg/kg) [diagnostically determined]
+#   S_B    - salinity deep box (kg/kg)
 #   F_N    - freshwater flux into North box (m³/s)  [before hosing]
 #   F_T    - freshwater flux into tropical box (m³/s) [before hosing]
 #   α      - thermal expansion coefficient (1/°C)
-#   β      - haline contraction coefficient (1/psu)
-#   S_0    - reference salinity (psu)
+#   β      - haline contraction coefficient (per unit salinity mass fraction)
+#   S_0    - reference salinity (kg/kg)
 #   T_S    - southern surface temperature (°C) -- CHANGES between CO2 scenarios
 #   T_0    - deep ocean temperature (°C)        -- CHANGES between CO2 scenarios
 #   K_N    - mixing coefficient North (m³/s)
@@ -58,14 +58,14 @@ const amoc_params_1xco2 = [
     0.8897e17,   # V_S:  southern box volume (m³)
     2.2020e17,   # V_IP: Indo-Pacific box volume (m³)
     8.6490e17,   # V_B:  deep box volume (m³)
-    0.034427,    # S_S:  southern salinity (psu, dimensional)
-    0.034668,    # S_IP: Indo-Pacific salinity (psu, initial guess; overwritten in ODE)
-    0.034538,    # S_B:  deep salinity (psu)
+    0.034427,    # S_S:  southern salinity (kg/kg, dimensional)
+    0.034668,    # S_IP: Indo-Pacific salinity (kg/kg, initial guess; overwritten in ODE)
+    0.034538,    # S_B:  deep salinity (kg/kg)
     0.384e6,     # F_N:  freshwater flux North (m³/s)
     -0.723e6,    # F_T:  freshwater flux tropical (m³/s)
     0.12,        # α:    thermal expansion (1/°C)
     790.0,       # β:    haline contraction (dimensionless, scaled)
-    0.035,       # S_0:  reference salinity (psu)
+    0.035,       # S_0:  reference salinity (kg/kg)
     4.773,       # T_S:  southern temperature
     2.650,       # T_0:  deep ocean temperature
     5.456e6,     # K_N:  North mixing (m³/s)
@@ -89,14 +89,14 @@ const amoc_params_2xco2 = [
     0.6097e17,   # V_S:  southern box volume (m³)
     1.4860e17,   # V_IP: Indo-Pacific box volume (m³)
     9.9250e17,   # V_B:  deep box volume (m³)
-    0.034427,    # S_S:  southern salinity (psu, dimensional)
-    0.034668,    # S_IP: Indo-Pacific salinity (psu, initial guess; overwritten in ODE)
-    0.034538,    # S_B:  deep salinity (psu)
+    0.034427,    # S_S:  southern salinity (kg/kg, dimensional)
+    0.034668,    # S_IP: Indo-Pacific salinity (kg/kg, initial guess; overwritten in ODE)
+    0.034538,    # S_B:  deep salinity (kg/kg)
     0.486e6,     # F_N:  freshwater flux North (m³/s)
     -0.997e6,    # F_T:  freshwater flux tropical (m³/s)
     0.12,        # α:    thermal expansion (1/°C)
     790.0,       # β:    haline contraction (dimensionless, scaled)
-    0.035,       # S_0:  reference salinity (psu)
+    0.035,       # S_0:  reference salinity (kg/kg)
     7.919,       # T_S:  southern temperature
     3.870,       # T_0:  deep ocean temperature
     1.762e6,     # K_N:  North mixing (m³/s)
@@ -198,10 +198,10 @@ Returns:
 - `ds`: `CoupledODEs` with Rosenbrock23 integrator (stiff solver; the ODE
   has a discontinuity in the Jacobian at q=0 that benefits from stiff methods)
 - `grid`: tuple of ranges covering the relevant state space in (S_N, S_T)
-- `proximity`: `StrictlyMinimumDistance` instance used with `AttractorsViaProximity`
+- `proximity`: `StrictlyMinimumDistance` instance used with `BasinMapProximity`
 
 State space is in salinity anomaly units: S_N ∈ [-1.0, 1.0] and
-S_T ∈ [-0.1, 2.0] (×100 psu).
+S_T ∈ [-0.1, 2.0] (100 × the salinity mass-fraction anomaly; 1 model unit = 10 g/kg).
 Initial condition is near the AMOC-on attractor.
 """
 function amoc3box_1xco2()
@@ -214,13 +214,13 @@ function amoc3box_1xco2()
         diffeq = (alg = Rosenbrock23(), abstol = 1e-7, reltol = 1e-7))
 
     # State-space grid for attractor finding via recurrences.
-    # Cell size ≈ 0.02 in model units (1 model unit = 10 psu).
-    # ε = 0.005 model units = 0.05 psu (consistent with Boussinesq/CLIMBER-X convergence threshold).
+    # Cell size ≈ 0.02 in model units (1 model unit = 10 g/kg).
+    # ε = 0.005 model units = 0.05 g/kg (consistent with Boussinesq/CLIMBER-X convergence threshold).
     xg = range(-1.0, 1.0; length = 101) #-0.25, 0.15
     yg = range(-0.1,  2.0;  length = 106) #-0.1, 0.7
     grid = (xg, yg)
 
-    # Proximity / mapper keywords (passed as keyword args to AttractorsViaRecurrences)
+    # Proximity / mapper keywords (passed as keyword args to BasinMapRecurrences)
     # Ttr: worst-case convergence to a fixed point across the grid is ~3400 steps.
     # Use 4000 to ensure all trajectories have settled before recurrence counting.
     proximity = (; ε = 0.005, Ttr = 0.0, Δt = 1.0, stop_at_Δt = true,

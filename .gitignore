@@ -1,4 +1,5 @@
 .DS_Store
-Manifest.toml
+# Preserve the exact paper environment, including when globally ignored.
+!Manifest.toml
 __pycache__/
 *.pyc

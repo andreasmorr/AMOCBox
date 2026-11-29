@@ -25,7 +25,7 @@ const T_STEP  = 0.05   # regular spacing (14 ppm)
 # is no longer found. The on-state fixed point loses stability in a Hopf
 # bifurcation at t ≈ 2.2435 (≈ 908.2 ppm); t = 2.235 and 2.238 lie close enough
 # to it that the shrinking on-state basin shows in basin volume and minimal
-# critical shock, while convergence from the ±2 psu box still fits within
+# critical shock, while convergence from the ±2 g/kg box still fits within
 # CONSECUTIVE_LOST_STEPS (e-folding time ≈ 6400 yr at t = 2.235 and ≈ 9800 yr
 # at t = 2.238, where the slowest samples need ≈ 70,000 yr; at t = 2.24 they
 # would need ≈ 120,000 yr).
@@ -46,10 +46,10 @@ const COMPUTE_STABILITY    = true   # set false to skip stability measures (fast
 const SEED = 1234
 
 # Maximum number of Δt = 1 yr steps an initial condition may take to come within
-# ε of an attractor before AttractorsViaProximity labels it unassigned (-1).
+# ε of an attractor before BasinMapProximity labels it unassigned (-1).
 # Near the end of the on-branch the on-state decays very slowly (e-folding time
 # ≈ 3000 yr at 903 ppm and ≈ 6400 yr at 905.8 ppm) and convergence from the
-# ±2 psu box takes up to ≈ 18,000 yr at 903 ppm, ≈ 40,000 yr at 905.8 ppm and
+# ±2 g/kg box takes up to ≈ 18,000 yr at 903 ppm, ≈ 40,000 yr at 905.8 ppm and
 # ≈ 70,000 yr at 906.64 ppm;
 # the Attractors.jl default of 10,000 left ~25% of the samples at 903 ppm
 # unassigned. 100,000 leaves a margin at 906.64 ppm and does not change any
@@ -69,14 +69,77 @@ const CO2_2X = 560.0   # ppm, 2×CO₂
 const T_VALUES   = sort(unique(vcat(collect(range(T_START, T_END; step = T_STEP)), T_REFINE)))
 const CO2_VALUES = CO2_1X .+ T_VALUES .* (CO2_2X - CO2_1X)
 
+using SHA: sha256
+
+"""Raw recurrence discovery settings, before guarded fixed-point refinement."""
+recurrence_options() = (;
+    Ttr = 0.0,
+    Δt = 1.0,
+    stop_at_Δt = true,
+    horizon_limit = 1e2,
+    consecutive_lost_steps = 10_000,
+    consecutive_recurrences = 10_000,
+    consecutive_attractor_steps = 1_000,
+    consecutive_basin_steps = 1_000,
+    attractor_locate_steps = 1_000,
+    store_once_per_cell = true,
+)
+
+"""Acceptance limits for verified fixed points; state distances are in model units."""
+attractor_refinement_options() = (;
+    candidate_max_points = 16,
+    candidate_max_diameter = 0.05,
+    max_root_distance = 0.05,
+    root_residual_tolerance = 1e-12,
+    root_position_tolerance = 1e-10,
+    root_agreement_tolerance = 1e-8,
+    newton_max_iterations = 40,
+    newton_max_backtracks = 20,
+    jacobian_condition_limit = 1e12,
+    stability_margin = 1e-10,
+    trajectory_tolerance = 1e-6,
+    contraction_factor = 0.01,
+    local_probe_radius = 1e-5,
+    minimum_relaxation_times = 10.0,
+    tail_relaxation_times = 1.0,
+    tail_periods = 2.0,
+    samples_per_timescale = 32,
+    max_verification_time = 200_000.0,
+    verification_abstol = 1e-10,
+    verification_reltol = 1e-10,
+)
+
+"""Compact cache identity: bump fp1 if the refinement algorithm itself changes."""
+function attractor_search_signature(;
+    recurrence = recurrence_options(), refinement = attractor_refinement_options(),
+)
+    settings = String["verified-fixedpoints-v1"]
+    for (section, options) in (("recurrence", recurrence), ("refinement", refinement))
+        for key in sort!(collect(keys(options)); by = string)
+            push!(settings, "$section.$key=$(repr(options[key]))")
+        end
+    end
+    return "fp1-" * bytes2hex(sha256(join(settings, "\n")))[1:16]
+end
+
+attractor_search_settings() = Dict(
+    "algorithm" => "verified-fixedpoints-v1",
+    "signature" => attractor_search_signature(),
+    "recurrence" => Dict(string(k) => v for (k, v) in pairs(recurrence_options())),
+    "refinement" => Dict(string(k) => v for (k, v) in pairs(attractor_refinement_options())),
+)
+
 """
-    continuation_config() → Dict
+    continuation_config(; legacy=false) → Dict
 
 Configuration passed to DrWatson's `produce_or_load`. Every entry is a scalar
 or string so that DrWatson includes it in the cache file name; in particular
 `T_refine` makes the cache name change whenever the refinement points change.
+The compact `search` signature also separates settings for automatic attractor
+refinement. `legacy=true` reproduces the original paper-cache filename only.
 """
-continuation_config() = Dict(
+function continuation_config(; legacy::Bool = false)
+    config = Dict(
     "T_start"              => T_START,
     "T_end"                => T_END,
     "T_step"               => T_STEP,
@@ -87,4 +150,7 @@ continuation_config() = Dict(
     "compute_stability"    => COMPUTE_STABILITY,
     "seed"                 => SEED,
     "consecutive_lost_steps" => CONSECUTIVE_LOST_STEPS,
-)
+    )
+    legacy || (config["search"] = attractor_search_signature())
+    return config
+end

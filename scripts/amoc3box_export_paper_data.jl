@@ -7,9 +7,12 @@ trajectories for the 3-box AMOC model to CSV files consumed by plotting_paper.py
 Loops over every t step that was computed in the CO₂ continuation and exports
 one set of CSVs per step, tagged by the rounded CO₂ value:
 
-    data/paper/basin_{co2}ppm.csv         — 60×60 basin label grid
-    data/paper/trajectories_{co2}ppm.csv  — traj_id, time, S_N, S_T, q
-    data/paper/attractors_{co2}ppm.csv    — state, S_N, S_T, q
+    data/exports/attractors-2.0.5/basin_{co2}ppm.csv         — 60×60 basin label grid
+    data/exports/attractors-2.0.5/trajectories_{co2}ppm.csv  — traj_id, time, S_N, S_T, q
+    data/exports/attractors-2.0.5/attractors_{co2}ppm.csv    — state, S_N, S_T, q
+
+Canonical data/paper files are never replaced. This script requires the v2
+source; paper-v1 load-only mode is reserved for cached metric exports.
 
 Attractor locations are taken directly from the continuation cache (no fresh
 attractor search per step).  Basin grids and trajectories are computed fresh.
@@ -25,6 +28,7 @@ using DrWatson
 
 include(srcdir("used_dynamical_systems.jl"))
 include(srcdir("co2_continuation_config.jl"))
+include(srcdir("experiment_io.jl"))
 
 using DynamicalSystems
 using Attractors
@@ -43,7 +47,7 @@ using DataFrames
 const T_MAX      = 3000.0   # integration length for trajectories
 const DT_TRAJ    = 1.0      # output time step
 const GRID_RES   = 60       # basin grid resolution (60×60)
-const BASIN_DELTA = 0.2     # half-width of attractor-centred basin grid (±2 psu)
+const BASIN_DELTA = 0.2     # half-width of attractor-centred basin grid (±2 g/kg)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Helper: AMOC overturning strength in Sv
@@ -116,7 +120,7 @@ function process_step(i, t_val, co2_val, attractors_from_cont)
         S_T   = [att_on_state[2], att_off_state[2]],
         q     = [q_on,            q_off           ],
     )
-    attr_path = datadir("paper", "attractors_$(tag).csv")
+    attr_path = joinpath(experiment_output_directory(), "attractors_$(tag).csv")
     CSV.write(attr_path, attr_df)
     @info "  Attractor CSV saved: $attr_path"
 
@@ -125,7 +129,7 @@ function process_step(i, t_val, co2_val, attractors_from_cont)
     xg = range(sn_c - BASIN_DELTA, sn_c + BASIN_DELTA; length = GRID_RES)
     yg = range(st_c - BASIN_DELTA, st_c + BASIN_DELTA; length = GRID_RES)
 
-    prox_mapper = AttractorsViaProximity(ds, attractors_from_cont;
+    prox_mapper = BasinMapProximity(ds, attractors_from_cont;
         ε = prox_kw.ε,
         Ttr                    = prox_kw.Ttr,
         Δt                     = prox_kw.Δt,
@@ -133,27 +137,28 @@ function process_step(i, t_val, co2_val, attractors_from_cont)
         horizon_limit          = prox_kw.horizon_limit,
         consecutive_lost_steps = CONSECUTIVE_LOST_STEPS,   # see src/co2_continuation_config.jl
     )
-    basins, _ = basins_of_attraction(prox_mapper, (xg, yg); show_progress = false)
+    boa = basins_of_attraction(prox_mapper, (xg, yg); show_progress = false)
+    basins = extract_basins(boa)
 
     basin_rows = DataFrame(S_N = Float64[], S_T = Float64[], basin_label = Int[])
     for (ix, sn) in enumerate(xg), (iy, st) in enumerate(yg)
         push!(basin_rows, (sn, st, basins[ix, iy]))
     end
-    basin_path = datadir("paper", "basin_$(tag).csv")
+    basin_path = joinpath(experiment_output_directory(), "basin_$(tag).csv")
     CSV.write(basin_path, basin_rows)
     @info "  Basin CSV saved: $basin_path (centred on on-attractor, ±$(BASIN_DELTA) model units)"
 
     # ── Trajectories from the paper perturbations ────────────────────────────
-    # (ΔS_N, ΔS_T) = (∓1.6, +1.6), (−1.6, −1.6), (+1.6, −1.8) psu around the
+    # (ΔS_N, ΔS_T) = (∓1.6, +1.6), (−1.6, −1.6), (+1.6, −1.8) g/kg around the
     # on attractor; BOX_PERTURBATIONS_PSU in amoc_plot_style.py, which
     # plotting_paper.py checks. The Boussinesq and CLIMBER-X figures use the
-    # nearest grid points, with the lower-right one at −2 psu instead.
-    r = BASIN_DELTA * 0.8   # 1.6 psu, slightly inside the grid boundary
+    # nearest grid points, with the lower-right one at −2 g/kg instead.
+    r = BASIN_DELTA * 0.8   # 1.6 g/kg, slightly inside the grid boundary
     ics = [
         SVector(sn_c - r, st_c + r),                  # upper-left
         SVector(sn_c + r, st_c + r),                  # upper-right
         SVector(sn_c - r, st_c - r),                  # lower-left
-        SVector(sn_c + r, st_c - 0.9 * BASIN_DELTA),  # lower-right (−1.8 psu)
+        SVector(sn_c + r, st_c - 0.9 * BASIN_DELTA),  # lower-right (−1.8 g/kg)
     ]
 
     traj_rows = DataFrame(
@@ -172,7 +177,7 @@ function process_step(i, t_val, co2_val, attractors_from_cont)
         end
     end
 
-    traj_path = datadir("paper", "trajectories_$(tag).csv")
+    traj_path = joinpath(experiment_output_directory(), "trajectories_$(tag).csv")
     CSV.write(traj_path, traj_rows)
     @info "  Trajectories CSV saved: $traj_path"
 
@@ -184,20 +189,13 @@ end
 # ─────────────────────────────────────────────────────────────────────────────
 
 function main()
-    mkpath(datadir("paper"))
+    require_fresh_export_source()
+    mkpath(experiment_output_directory())
 
     # ── Load continuation results from cache ─────────────────────────────────
     config = continuation_config()
 
-    data, _ = produce_or_load(
-        datadir("co2_continuation"), config;
-        suffix = "jld2",
-    ) do _
-        error(
-            "Continuation cache not found. " *
-            "Run amoc3box_co2_continuation.jl first."
-        )
-    end
+    data, _ = load_experiment_cache("co2_continuation", config)
 
     attractors_cont = data["attractors_cont"]
     n_steps = length(T_VALUES)
@@ -222,7 +220,7 @@ function main()
         n_exported += 1
     end
 
-    @info "Done. Exported $n_exported steps to $(datadir("paper"))"
+    @info "Done. Exported $n_exported steps to $(experiment_output_directory())"
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__

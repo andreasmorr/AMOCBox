@@ -11,7 +11,7 @@ convergence cutoff, so both scripts sample the same seeded initial conditions
 around the same continuation attractors and differ only in how long an initial
 condition may take to reach the ε-neighbourhood of an attractor. An initial
 condition that has not arrived within the cutoff is labelled -1 by
-`AttractorsViaProximity`: it then counts as outside the on-state basin (basin
+`BasinMapProximity`: it then counts as outside the on-state basin (basin
 stability, minimal critical shock) and is excluded from the mean convergence time.
 
 Include after used_dynamical_systems.jl, attractor_centered_stability.jl and
@@ -19,9 +19,9 @@ co2_continuation_config.jl.
 """
 
 """
-    make_co2_pcurve(p1x, p2x, t_values) → Vector{Vector{Pair{Int,Float64}}}
+    make_co2_pcurve(p1x, p2x, t_values) → Vector{Dict{Int,Float64}}
 
-Return a parameter curve for `global_continuation`.  Each element is a list of
+Return a parameter curve for `global_continuation`.  Each element is a dictionary of
 `(index => value)` pairs covering every parameter that differs between `p1x`
 and `p2x`.  At step t the parameter vector is:
 
@@ -31,10 +31,10 @@ function make_co2_pcurve(p1x, p2x, t_values)
     # Which parameter indices actually change?
     changing = findall(i -> p1x[i] != p2x[i], eachindex(p1x))
 
-    pcurve = Vector{Vector{Pair{Int,Float64}}}(undef, length(t_values))
+    pcurve = Vector{Dict{Int,Float64}}(undef, length(t_values))
     for (k, t) in enumerate(t_values)
         p_t = p1x .+ t .* (p2x .- p1x)
-        pcurve[k] = [i => p_t[i] for i in changing]
+        pcurve[k] = Dict(i => p_t[i] for i in changing)
     end
     return pcurve
 end
@@ -109,12 +109,13 @@ end
     resilience_sweep(ds, attractors_cont, pcurve, on_id, ε; cutoff_years)
 
 Attractor-centred stability measures along the continuation: `RESILIENCE_SAMPLES`
-initial conditions per step from a ±2 psu box (±0.2 model units) around the
+initial conditions per step from a ±2 g/kg box (±0.2 model units) around the
 on-state, step `i` seeded with `SEED + i`. Trajectories are checked against the
 continuation attractors every Δt = 1 year, so an initial condition converges if
 it enters an ε-neighbourhood within `cutoff_years` (`consecutive_lost_steps`).
 """
-function resilience_sweep(ds, attractors_cont, pcurve, on_id, ε; cutoff_years::Int)
+function resilience_sweep(ds, attractors_cont, pcurve, on_id, ε;
+        cutoff_years::Int, show_progress::Bool = true)
     proximity_options = (;
         Ttr                    = 0.0,
         Δt                     = 1.0,
@@ -124,7 +125,7 @@ function resilience_sweep(ds, attractors_cont, pcurve, on_id, ε; cutoff_years::
     )
     return stability_measures_attractor_centered(
         ds, attractors_cont, pcurve, on_id;
-        grid_delta               = 0.2,   # ±2 psu in model units
+        grid_delta               = 0.2,   # ±2 g/kg in model units
         grid_step                = 0.02,  # same resolution as the global grid
         ε                        = ε,
         weighting_distribution   = Attractors.EverywhereUniform(),
@@ -133,5 +134,6 @@ function resilience_sweep(ds, attractors_cont, pcurve, on_id, ε; cutoff_years::
         samples_per_parameter    = RESILIENCE_SAMPLES,
         proximity_mapper_options = proximity_options,
         seed                     = SEED,   # step i uses SEED + i
+        show_progress            = show_progress,
     )
 end

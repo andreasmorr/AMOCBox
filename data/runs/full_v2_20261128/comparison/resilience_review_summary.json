@@ -1,0 +1,60 @@
+{
+  "source_sha256": {
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/resilience_vs_co2_boxmodel.csv": "0aa74a001b684933fe8e7bf39993f71380d332d4a4953199f52c2236e4ea0439",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/runs/full_v2_20261128/exports/resilience_vs_co2_boxmodel.csv": "3adf54b638ffc26cf18d35c6e6b942a388403c0e6628701eef00bd819bc2af51",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/paper/resilience_vs_co2_boxmodel_T5000.csv": "8563a29e6a6cc31f94dd6265c705aedfea092298990f6fefc94d4dc4364780f5",
+    "/Users/andreasmorr/Projects/AMOCResilience/AMOCBox/data/runs/full_v2_20261128/exports/resilience_vs_co2_boxmodel_T5000.csv": "62c7af304744e33f8f94d5f00783e9e1b00843ddc0b2f4572991bc4344a8e694"
+  },
+  "counts": {
+    "100000": {
+      "reference_rows": 285,
+      "candidate_rows": 289,
+      "common_rows": 285,
+      "common_rows_exactly_changed": 24,
+      "common_rows_beyond_tolerance": 22,
+      "new_rows": 4,
+      "removed_rows": 0
+    },
+    "5000": {
+      "reference_rows": 144,
+      "candidate_rows": 144,
+      "common_rows": 144,
+      "common_rows_exactly_changed": 13,
+      "common_rows_beyond_tolerance": 12,
+      "new_rows": 0,
+      "removed_rows": 0
+    }
+  },
+  "all_common_values_through_868_ppm_exactly_unchanged": true,
+  "largest_changes_concentrated_at_ppm": [
+    905.8,
+    906.64
+  ],
+  "qualitative_trends_unchanged": [
+    "Equilibrium AMOC strength decreases.",
+    "Local resilience decreases; two additional levels are now finite.",
+    "100000-year mean convergence time increases.",
+    "Basin fraction peaks at 868 ppm and declines near the bifurcation.",
+    "Critical shock peaks at 882 ppm and declines near the bifurcation.",
+    "5000-year estimates diverge strongly from 100000-year estimates near the bifurcation."
+  ],
+  "conditional_mean_note": "Convergence times are means conditional on return within the selected horizon; the 5000-year and 100000-year values refer to different returned subsets near the endpoint.",
+  "canonical_data_modified": false,
+  "paper_numbers_to_update_if_adopted": [
+    {
+      "location": "main.tex minimal-critical-shock paragraph",
+      "old": "0.69 g/kg at 906.6 ppm",
+      "new": "0.72 g/kg (actual 0.7207755713009595)"
+    },
+    {
+      "location": "main.tex finite-horizon paragraph",
+      "old": "1.06 g/kg at 903 ppm, long horizon",
+      "new": "1.05 g/kg (actual 1.053426370556234)"
+    },
+    {
+      "location": "main.tex finite-horizon paragraph",
+      "old": "0.79 at896 ppm, long-horizon basin fraction",
+      "new": "0.80 (actual0.7974)"
+    }
+  ]
+}
