@@ -16,7 +16,8 @@ i.e. 903 ppm, t = 2.235, i.e. 905.8 ppm, and t = 2.238, i.e. 906.64 ppm) and all
 src/co2_continuation_config.jl, which is shared with the export script.
 
 Attractors are tracked by global continuation; stability / resilience measures
-are computed at each step and exported for the paper synthesis figure.
+are computed at each step on a regular 100 × 100 grid of initial conditions over
+the ±2 g/kg square around the on-state and exported for the paper synthesis figure.
 
 New calculations use the Attractors 2.0.5 cache namespace and write review exports
 to data/exports/attractors-2.0.5.
@@ -96,7 +97,7 @@ data, _ = experiment_cache("co2_continuation", config) do _
     on_id_inner = find_on_id(attractors_cont, copy(amoc_params_1xco2))
 
     nls_measures = if COMPUTE_STABILITY
-        @info "Computing stability measures along continuation (attractor-centred sampling)..."
+        @info "Computing stability measures along continuation (attractor-centred $(RESILIENCE_GRID_RESOLUTION)×$(RESILIENCE_GRID_RESOLUTION) grid)..."
         # Same settings as amoc3box_finite_horizon_resilience.jl, which repeats
         # the sweep with a finite convergence cutoff (src/resilience_sweep.jl).
         resilience_sweep(ds, attractors_cont, pcurve, on_id_inner, proximity.ε;
@@ -161,7 +162,10 @@ println("t range: $T_START → $T_END, step $T_STEP, refinement points $T_REFINE
 println("  t=0 : 1xCO2 (pre-industrial)")
 println("  t=1 : 2xCO2 (~2°C warmer)")
 println("Continuation samples : $CONTINUATION_SAMPLES per step")
-println("Resilience samples   : $(COMPUTE_STABILITY ? RESILIENCE_SAMPLES : "skipped")")
+resilience_label = COMPUTE_STABILITY ?
+    "$(RESILIENCE_GRID_RESOLUTION)×$(RESILIENCE_GRID_RESOLUTION) grid ($(RESILIENCE_SAMPLES) initial conditions) per step" :
+    "skipped"
+println("Resilience ICs       : $resilience_label")
 println()
 
 if COMPUTE_STABILITY

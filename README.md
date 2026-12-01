@@ -10,6 +10,14 @@ three stages in about 94 minutes and contains 146 CSV exports for 48 on-state
 CO₂ levels: 289 baseline metric rows and 144 rows for the 5000-year horizon.
 `data/paper/` contains the canonical copies used by the paper plotters.
 
+> **Sampling change pending a new run.** The resilience ensembles now evaluate a
+> deterministic 100×100 grid of initial conditions (see
+> [Scientific coverage](#scientific-coverage)). `full_v2_20261128` and the
+> `data/paper/` copies were produced by the earlier code, which drew 10,000
+> uniform random initial conditions per on-state (seed `1234 + step`). Their
+> values, including those quoted below, stand until a grid run has completed,
+> been reviewed and been published to `data/paper/`.
+
 ## Run the complete suite
 
 From the `AMOCBox` directory, install the environment recorded in `Manifest.toml`:
@@ -27,8 +35,8 @@ julia --project=. --startup-file=no scripts/run_full_suite.jl
 The runner executes three stages in one Julia process:
 
 1. A 52-step attractor continuation, guarded fixed-point verification, and the
-   100,000-year resilience sweep with 10,000 initial conditions per on-state.
-2. A 5000-year sweep using the same references and seeded initial conditions.
+   100,000-year resilience sweep on a 100×100 grid of initial conditions per on-state.
+2. A 5000-year sweep using the same references and initial-condition grid.
 3. The 60×60 basin grids, four 3000-year trajectories per on-state, and all
    exports, followed by completeness and integrity checks.
 
@@ -92,7 +100,7 @@ cache stores the recurrence-discovery references in `raw_attractors_cont`, the
 analysis references in `attractors_cont`, `attractor_refinement_audit`,
 `search_settings`, the discovery fractions in `fractions_cont`, and resilience
 metrics in `nls_measures`. The discovery fractions are separate from the
-10,000-sample on-state-centred resilience estimates.
+on-state-centred resilience estimates on the 100×100 grid.
 
 After recurrence discovery and matching, candidate point sets are replaced by
 one equilibrium only if Newton solves agree on a stable root and trajectories
@@ -112,11 +120,15 @@ extrapolates to 952 ppm. Its 49 regularly spaced points are supplemented by
 that range. At 910 ppm only the reversed off-state is found. Its additional
 AMOC-strength row is labelled `off` and excluded from the plotted on-state curve.
 
-The resilience ensemble samples 10,000 initial conditions uniformly from a
-±2 g/kg square centred on each verified on-state. Convergence means entry
-within 0.05 g/kg of an attractor. All samples in the 100,000-year sweep were
-assigned to an attractor; the longest observed convergence time was 69,235 years.
-The 5000-year sweep uses the same samples and references with a shorter cutoff.
+The resilience ensemble evaluates a regular 100×100 grid of 10,000 initial
+conditions spanning the ±2 g/kg square centred on each verified on-state, edges
+included, with a spacing of 4/99 ≈ 0.04 g/kg per axis. No random numbers are
+drawn. Convergence means entry within 0.05 g/kg of an attractor. The 5000-year
+sweep uses the same grid and references with a shorter cutoff.
+
+In the random-sample run `full_v2_20261128`, all samples in the 100,000-year
+sweep were assigned to an attractor and the longest observed convergence time
+was 69,235 years. The table below is from that run.
 
 | CO₂ (ppm) | Characteristic return time (yr) | Mean on-state convergence time, 100,000-year horizon (yr) | On-state basin fraction, 5000-year horizon |
 | --- | ---: | ---: | ---: |
@@ -125,7 +137,8 @@ The 5000-year sweep uses the same samples and references with a shorter cutoff.
 
 Local resilience is the reciprocal of the characteristic return time. Mean
 convergence time is conditional on return to the on-state. Basin fractions and
-minimal critical shocks refer to the sampled square and the stated horizon.
+minimal critical shocks refer to the sampled square and the stated horizon; the
+minimal critical shock is resolved only to the grid spacing.
 
 ## Paper figures
 

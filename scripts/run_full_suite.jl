@@ -200,7 +200,8 @@ function run_full_suite(; run_id, runs_dir = joinpath(FULL_SUITE_REPOSITORY, "da
                             if strict_full_settings
                                 expected_grid = sort!(unique(vcat(collect(range(0.0, 2.4; step = 0.05)), [2.225, 2.235, 2.238])))
                                 length(config.T_VALUES) == 52 && config.CONTINUATION_SAMPLES == 100 &&
-                                    config.RESILIENCE_SAMPLES == 10_000 && config.CONSECUTIVE_LOST_STEPS == 100_000 &&
+                                    config.RESILIENCE_GRID_RESOLUTION == 100 && config.RESILIENCE_SAMPLES == 10_000 &&
+                                    config.CONSECUTIVE_LOST_STEPS == 100_000 &&
                                     config.FINITE_HORIZON_YEARS == 5000 && config.COMPUTE_STABILITY &&
                                     config.T_VALUES == expected_grid && config.SEED == 1234 &&
                                     config.FINITE_TIME == 1000.0 || error("Configuration differs from the full paper suite.")

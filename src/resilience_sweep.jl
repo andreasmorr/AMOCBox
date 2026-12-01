@@ -7,9 +7,9 @@ Shared pieces of the 3-box resilience analysis, used by
     scripts/amoc3box_finite_horizon_resilience.jl (finite cutoff, default 5000 years)
 
 `resilience_sweep` fixes every setting of the attractor-centred sweep except the
-convergence cutoff, so both scripts sample the same seeded initial conditions
-around the same continuation attractors and differ only in how long an initial
-condition may take to reach the ε-neighbourhood of an attractor. An initial
+convergence cutoff, so both scripts evaluate the same 100 × 100 grid of initial
+conditions around the same continuation attractors and differ only in how long an
+initial condition may take to reach the ε-neighbourhood of an attractor. An initial
 condition that has not arrived within the cutoff is labelled -1 by
 `BasinMapProximity`: it then counts as outside the on-state basin (basin
 stability, minimal critical shock) and is excluded from the mean convergence time.
@@ -108,11 +108,13 @@ end
 """
     resilience_sweep(ds, attractors_cont, pcurve, on_id, ε; cutoff_years)
 
-Attractor-centred stability measures along the continuation: `RESILIENCE_SAMPLES`
-initial conditions per step from a ±2 g/kg box (±0.2 model units) around the
-on-state, step `i` seeded with `SEED + i`. Trajectories are checked against the
-continuation attractors every Δt = 1 year, so an initial condition converges if
-it enters an ε-neighbourhood within `cutoff_years` (`consecutive_lost_steps`).
+Attractor-centred stability measures along the continuation, evaluated at each
+step on a regular `RESILIENCE_GRID_RESOLUTION × RESILIENCE_GRID_RESOLUTION` grid
+(100 × 100 = `RESILIENCE_SAMPLES` initial conditions) spanning the ±2 g/kg square
+(±0.2 model units) around the on-state, edges included. Trajectories are checked
+against the continuation attractors every Δt = 1 year, so an initial condition
+converges if it enters an ε-neighbourhood within `cutoff_years`
+(`consecutive_lost_steps`).
 """
 function resilience_sweep(ds, attractors_cont, pcurve, on_id, ε;
         cutoff_years::Int, show_progress::Bool = true)
@@ -126,14 +128,12 @@ function resilience_sweep(ds, attractors_cont, pcurve, on_id, ε;
     return stability_measures_attractor_centered(
         ds, attractors_cont, pcurve, on_id;
         grid_delta               = 0.2,   # ±2 g/kg in model units
-        grid_step                = 0.02,  # same resolution as the global grid
+        grid_resolution          = RESILIENCE_GRID_RESOLUTION,   # points per axis, edges included
         ε                        = ε,
         weighting_distribution   = Attractors.EverywhereUniform(),
         finite_time              = FINITE_TIME,
         distance                 = StrictlyMinimumDistance(),
-        samples_per_parameter    = RESILIENCE_SAMPLES,
         proximity_mapper_options = proximity_options,
-        seed                     = SEED,   # step i uses SEED + i
         show_progress            = show_progress,
     )
 end

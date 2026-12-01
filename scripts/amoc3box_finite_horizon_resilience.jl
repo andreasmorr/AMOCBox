@@ -4,9 +4,9 @@
 Repeat the 3-box resilience sweep with a finite convergence cutoff and export
 the cutoff-dependent measures for the synthesis figure.
 
-The sweep reuses the attractors of the cached CO₂ continuation and samples the
-same seeded initial conditions as amoc3box_co2_continuation.jl (shared settings
-in src/resilience_sweep.jl). The only difference to the paper's 100 000-year
+The sweep reuses the attractors of the cached CO₂ continuation and evaluates the
+same 100 × 100 grid of initial conditions as amoc3box_co2_continuation.jl (shared
+settings in src/resilience_sweep.jl). The only difference to the paper's 100 000-year
 results is the cutoff (default FINITE_HORIZON_YEARS = 5000 years, the analysis
 horizon of the Boussinesq and CLIMBER-X experiments): an initial condition
 counts as converged to the on state only if it enters the ε = 0.05 g/kg

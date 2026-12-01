@@ -74,7 +74,35 @@ end
         @test_throws ArgumentError experiment_cache_directory("invalid")
     end
 
-    @testset "Seeded initial-condition sequence" begin
+    @testset "Attractor-centred initial-condition grid" begin
+        centre = [0.31, 0.87]
+        ics = attractor_centered_grid(centre, 0.2, RESILIENCE_GRID_RESOLUTION)
+        @test RESILIENCE_GRID_RESOLUTION == 100
+        @test length(ics) == RESILIENCE_SAMPLES == RESILIENCE_GRID_RESOLUTION^2
+        @test eltype(ics) == SVector{2, Float64}
+        @test allunique(ics)
+        sn = sort!(unique(first.(ics)))
+        st = sort!(unique(last.(ics)))
+        @test length(sn) == length(st) == RESILIENCE_GRID_RESOLUTION
+        # Edges are included and the spacing is uniform: 0.4/99 model units = 4/99 g/kg.
+        for (axis, c) in ((sn, centre[1]), (st, centre[2]))
+            @test first(axis) ≈ c - 0.2 atol = 1e-12
+            @test last(axis) ≈ c + 0.2 atol = 1e-12
+            @test all(isapprox.(diff(axis), 0.4 / 99; atol = 1e-12))
+        end
+        # Symmetric about the on-state; the even grid excludes the centre itself.
+        @test sum(ics) / length(ics) ≈ SVector(centre...) atol = 1e-12
+        @test all(!=(SVector(centre...)), ics)
+        # S_N varies fastest, as in the exported basin grids.
+        @test ics[2][2] == ics[1][2] && ics[2][1] > ics[1][1]
+        @test ics[RESILIENCE_GRID_RESOLUTION + 1][1] == ics[1][1]
+        @test ics[RESILIENCE_GRID_RESOLUTION + 1][2] > ics[1][2]
+        @test_throws ArgumentError attractor_centered_grid(centre, 0.2, 1)
+        @test_throws ArgumentError attractor_centered_grid(centre, 0.0, 100)
+        @test_throws ArgumentError attractor_centered_grid([0.0, 0.0, 0.0], 0.2, 100)
+    end
+
+    @testset "Seeded continuation initial-condition sequence" begin
         grid = (range(-0.3, 0.1; step = 0.02), range(0.7, 1.1; step = 0.02))
         sampler = seeded_box_sampler(grid, SEED + 48)
         rng = Xoshiro(SEED + 48)
@@ -162,17 +190,33 @@ end
         measures = stability_measures_attractor_centered(
             contraction_system(), [empty_attractors, attractors, empty_attractors],
             [[1 => 0.5], [1 => 0.5], [1 => 0.5]], 1;
-            ε = 0.2, grid_delta = 0.2, grid_step = 0.02,
-            samples_per_parameter = 8, finite_time = 2,
+            ε = 0.2, grid_delta = 0.2, grid_resolution = 3, finite_time = 2,
             proximity_mapper_options = (; Δt = 1, Ttr = 0, consecutive_lost_steps = 3),
-            seed = SEED, show_progress = false)
+            show_progress = false)
         @test !isempty(measures)
         @test all(length(per_step) == 3 for per_step in values(measures))
         @test all(isempty(per_step[1]) && isempty(per_step[3]) for per_step in values(measures))
         @test measures["basin_stability"][2][1] ≈ 1.0
         @test isempty(stability_measures_attractor_centered(
             contraction_system(), [empty_attractors], [[1 => 0.5]], 1;
-            seed = SEED, show_progress = false))
+            show_progress = false))
+    end
+
+    @testset "Grid sweep is deterministic and exact" begin
+        # 4 × 4 grid over ±0.3: |u| ∈ {0.1√2, √0.1, 0.3√2}. One halving step is
+        # allowed, so only the four corners stay outside ε = 0.2 and are unassigned.
+        # Attractors.jl sets the convergence time of the four points that start
+        # inside ε to zero; the other eight converge after one step: 8/12.
+        sweep() = stability_measures_attractor_centered(
+            contraction_system(), [origin_attractor()], [[1 => 0.5]], 1;
+            ε = 0.2, grid_delta = 0.3, grid_resolution = 4, finite_time = 2,
+            proximity_mapper_options = (; Δt = 1, Ttr = 0, consecutive_lost_steps = 1),
+            show_progress = false)
+        measures = sweep()
+        @test measures["basin_stability"][1][1] ≈ 12 / 16
+        @test measures["minimal_critical_shock_magnitude"][1][1] ≈ 0.3 * sqrt(2)
+        @test only(paper_measure_curve(measures, "mean_convergence_time", 1, 1)) ≈ 2 / 3
+        @test isequal(sweep(), measures)
     end
 
     @testset "AMOC cached-reference smoke checks" begin
@@ -188,12 +232,11 @@ end
                 measures = stability_measures_attractor_centered(
                     ds, [attractors[index]], [pcurve[index]], on_id;
                     ε = proximity.ε, finite_time = FINITE_TIME,
-                    samples_per_parameter = 8,
+                    grid_resolution = 4,
                     proximity_mapper_options = (;
                         Ttr = 0.0, Δt = 1.0, stop_at_Δt = true,
                         horizon_limit = 1e2, consecutive_lost_steps = 5000),
-                    # A one-step call must keep the original continuation seed.
-                    seed = SEED + index - 1, show_progress = false)
+                    show_progress = false)
                 @test all(length(per_step) == 1 for per_step in values(measures))
                 fraction = measures["basin_stability"][1][on_id]
                 @test 0 <= fraction <= 1

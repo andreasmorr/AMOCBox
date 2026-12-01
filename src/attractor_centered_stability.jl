@@ -2,15 +2,17 @@
     attractor_centered_stability.jl
 
 Custom replacement for `Attractors.stability_quantifiers_along_continuation` that
-samples initial conditions from a grid **centred on the on-state attractor** at
-each parameter continuation step, rather than from a fixed global grid.
+evaluates initial conditions on a regular grid **centred on the on-state attractor**
+at each parameter continuation step, rather than on a fixed global grid.
 
 Motivation: the global grid used by `BasinMapRecurrences` to find attractors
 covers a large region of state space. For resilience measures we want to evaluate
 how robustly the system stays in the on-state when perturbed from near that state.
 Using a locally centred grid of ±`grid_delta` (model units) around the on-attractor
 makes the sampling physically meaningful and consistent across CO₂ levels, even as
-the attractor drifts in state space.
+the attractor drifts in state space. The grid is deterministic: every step uses the
+same set of perturbations relative to its own on-state, and no random numbers enter
+the resilience measures.
 
 Unit convention (3-box AMOC model):
   model unit = 100 × (S − S₀),  S₀ = 0.035 kg/kg (35 g/kg)
@@ -24,15 +26,15 @@ using Attractors: ProgressMeter
 """
     stability_measures_attractor_centered(
         ds, attractors_cont, pcurve, on_id;
-        grid_delta, grid_step,
+        grid_delta, grid_resolution,
         ε, weighting_distribution, finite_time, distance,
-        samples_per_parameter, proximity_mapper_options,
-        seed, show_progress
+        proximity_mapper_options, show_progress
     ) → Dict{String, Vector{Dict{Int,Float64}}}
 
 Compute stability / resilience measures along a parameter continuation curve,
-sampling initial conditions from a box centred on the on-state attractor at each
-step.
+evaluating a regular `grid_resolution × grid_resolution` grid of initial conditions
+that spans a square centred on the on-state attractor at each step (see
+`attractor_centered_grid`).
 
 # Arguments
 - `ds`: the `DynamicalSystem` (parameters are mutated in-place per step).
@@ -41,15 +43,13 @@ step.
 - `on_id`: attractor ID that corresponds to the AMOC-on state (from `find_on_id`).
 
 # Keyword arguments
-- `grid_delta = 0.2`: half-width of the sampling box in model units (0.2 ≡ ±2 g/kg).
-- `grid_step = 0.02`: grid spacing in model units (same resolution as the global grid).
+- `grid_delta = 0.2`: half-width of the sampled square in model units (0.2 ≡ ±2 g/kg).
+- `grid_resolution = 100`: grid points per axis, edges included; the step therefore
+  evaluates `grid_resolution^2` initial conditions (100 × 100 = 10,000).
 - `ε`, `weighting_distribution`, `finite_time`, `distance`: identical semantics to
   `stability_quantifiers_along_continuation` — each may be a scalar, an `AbstractVector`
   (indexed by step), or a `Function(p, attractors)`.
-- `samples_per_parameter`: number of ICs sampled per continuation step.
 - `proximity_mapper_options`: keyword args forwarded to `BasinMapProximity`.
-- `seed = nothing`: if an `Int`, the sampler at step `i` is seeded with `seed + i`,
-  making the measures reproducible; if `nothing`, a random seed is drawn per step.
 - `show_progress`: show a ProgressMeter bar.
 
 # Returns
@@ -63,14 +63,12 @@ function stability_measures_attractor_centered(
     pcurve,
     on_id::Int;
     grid_delta::Float64 = 0.2,
-    grid_step::Float64  = 0.02,
+    grid_resolution::Int = 100,
     ε = nothing,
     weighting_distribution = Attractors.EverywhereUniform(),
     finite_time = 1.0,
     distance    = Attractors.StrictlyMinimumDistance(),
-    samples_per_parameter::Int  = 1000,
     proximity_mapper_options    = NamedTuple(),
-    seed::Union{Int, Nothing}   = nothing,
     show_progress::Bool = true,
 )
     n        = length(pcurve)
@@ -95,15 +93,9 @@ function stability_measures_attractor_centered(
         # ── Centroid of on-state attractor ────────────────────────────────────
         A_on    = attractors[on_id]
         centroid = vec(mean(Matrix(A_on); dims = 1))
-        sn_c, st_c = centroid[1], centroid[2]
 
-        # ── Build ±grid_delta sampling grid centred on the on-attractor ──────
-        xg = range(sn_c - grid_delta, sn_c + grid_delta; step = grid_step)
-        yg = range(st_c - grid_delta, st_c + grid_delta; step = grid_step)
-        sampler = RandomICsSampler(
-            seeded_box_sampler((xg, yg), isnothing(seed) ? nothing : seed + i),
-            samples_per_parameter,
-        )
+        # ── Regular grid over the ±grid_delta square around the on-attractor ──
+        sampler = PrescribedICs(attractor_centered_grid(centroid, grid_delta, grid_resolution))
 
         # ── Per-step parameter dispatch (scalar / vector / function) ─────────
         ε_ = _resolve(ε,                    i, p, attractors)
@@ -142,7 +134,30 @@ function stability_measures_attractor_centered(
     return transposed
 end
 
-"""Uniform continuous box sampler with an explicit Xoshiro seed and draw order."""
+"""
+    attractor_centered_grid(centre, grid_delta, grid_resolution) → Vector{SVector{2,Float64}}
+
+Regular `grid_resolution × grid_resolution` grid of initial conditions spanning the
+closed square `centre ± grid_delta`, edges included. Each axis is
+`range(c - grid_delta, c + grid_delta; length = grid_resolution)`, the convention of
+the exported basin grids, so the spacing is `2grid_delta / (grid_resolution - 1)`.
+With an even resolution the centre itself is not a grid point. The vector is ordered
+with the first coordinate (`S_N`) varying fastest.
+"""
+function attractor_centered_grid(centre, grid_delta::Real, grid_resolution::Int)
+    length(centre) == 2 || throw(ArgumentError("The attractor-centred grid is two-dimensional."))
+    grid_delta > 0 || throw(ArgumentError("The grid half-width must be positive."))
+    grid_resolution >= 2 || throw(ArgumentError("The grid needs at least two points per axis."))
+    xg = range(centre[1] - grid_delta, centre[1] + grid_delta; length = grid_resolution)
+    yg = range(centre[2] - grid_delta, centre[2] + grid_delta; length = grid_resolution)
+    return vec([SVector{2, Float64}(x, y) for x in xg, y in yg])
+end
+
+"""
+Uniform continuous box sampler with an explicit Xoshiro seed and draw order.
+Used for the random initial conditions of the global continuation (attractor
+discovery); the resilience measures use `attractor_centered_grid` instead.
+"""
 function seeded_box_sampler(grid, seed::Union{Int, Nothing})
     sampler, = isnothing(seed) ? statespace_sampler(grid) : statespace_sampler(grid, seed)
     return sampler

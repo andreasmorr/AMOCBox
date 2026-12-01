@@ -13,6 +13,16 @@ The paper uses **Attractors 2.0.5**, Julia **1.11.7** and DynamicalSystems
 completed in about 94 minutes and passed the export checks: 146 CSV files,
 48 on-state CO2 levels, 289 baseline metric rows and 144 finite-horizon rows.
 
+**Sampling change pending a new run.** The code now evaluates the resilience
+measures on a deterministic 100×100 grid of initial conditions (see
+"Resilience sampling and horizons"). `full_v2_20261128` and the `data/paper/`
+copies were produced by the earlier code, which drew 10,000 uniform random initial
+conditions per on-state with seed `1234 + step`. All ensemble-dependent values
+quoted in this file (basin fractions, convergence times, minimal critical shocks,
+the 69,235-year maximum and the display cutoffs) are from that run and must be
+refreshed once a grid run has completed, been reviewed and been published. Local
+measures and attractor positions do not depend on the sampling.
+
 The run's `cache/`, `exports/` and `diagnostics/` contain the scientific results.
 `run_manifest.toml` records settings, versions, hashes and timings;
 `completion.json` confirms successful completion. The manifest's
@@ -248,7 +258,7 @@ also require a signature-version change.
 
 `fractions_cont` contains the recurrence-discovery fractions. Refinement occurs
 after matching and does not recompute these discovery fractions. The paper
-metrics in `nls_measures` use the separate 10,000-sample ensemble and the
+metrics in `nls_measures` use the separate 100×100 initial-condition grid and the
 verified analysis references. Both horizons and the figure-data exporter use
 the same analysis references. `src/attractors_v2_compat.jl` supplies a narrow,
 version-gated workaround for undefined sampler names in the upstream
@@ -256,26 +266,35 @@ Attractors 2.0.5 continuation implementation.
 
 ## Resilience sampling and horizons
 
-Each on-state is a verified singleton. At each CO2 level, initial conditions
-are sampled uniformly from a square centred on that on-state, with half-width
-`grid_delta = 0.2` model units (±2 g/kg). The `grid_step = 0.02` model units
-(0.2 g/kg) defines the sampling-region grid; the 10,000 initial conditions are
-continuous uniform draws, not a regular 10,000-point grid.
+Each on-state is a verified singleton. At each CO2 level, the initial conditions
+form a regular 100×100 grid (`RESILIENCE_GRID_RESOLUTION = 100`, 10,000 points)
+spanning the closed square of half-width `grid_delta = 0.2` model units (±2 g/kg)
+centred on that on-state. Each axis is `range(c - 0.2, c + 0.2; length = 100)`, so
+the edges are included and the spacing is 0.4/99 ≈ 0.00404 model units
+(4/99 ≈ 0.0404 g/kg). This is the edge-inclusive convention of the 60×60 basin
+figure grid and of the Boussinesq (20×20) and CLIMBER-X (9×9) perturbation grids.
+`attractor_centered_grid` in `src/attractor_centered_stability.jl` builds the grid,
+which Attractors.jl receives as `PrescribedICs`. The grid is the same relative to
+the on-state at every CO2 level, and no random numbers are drawn. Because the
+resolution is even, the on-state itself is not a grid point; the four nearest points
+lie 0.0286 g/kg from it, inside the convergence threshold, and Attractors.jl assigns
+them a convergence time of zero.
 
-The continuation uses seed `SEED = 1234`; the resilience ensemble at continuation
-index `i` uses `SEED + i`. `BasinMapProximity` uses
+The global continuation (attractor discovery) uses seed `SEED = 1234`; the
+resilience grid uses no seed. `BasinMapProximity` uses
 `StrictlyMinimumDistance()`, `Ttr = 0`, a one-year sampling step, and proximity
 threshold `epsilon = 0.005` model units (0.05 g/kg). The baseline allows 100,000
 checks from the initial perturbation. The second sweep repeats the same
-references, initial conditions and settings with 5000 checks. Samples that do
+references, grid and settings with 5000 checks. Initial conditions that do
 not enter any attractor neighbourhood within the selected horizon are labelled
 unassigned (`-1`). The separate auxiliary `FINITE_TIME = 1000` setting affects
 `finite_time_basin_stability`, not the paper convergence horizon or basin fraction.
 
-Every sampled initial condition in the 100,000-year sweep was assigned to an
-attractor; the largest observed convergence time was 69,235 years. This is a
-finite-horizon result at the sampled forcing levels, not a claim about all
-nearby parameter values or the exact asymptotic basin.
+In the random-sample run `full_v2_20261128`, every sampled initial condition in
+the 100,000-year sweep was assigned to an attractor; the largest observed
+convergence time was 69,235 years. This is a finite-horizon result at the sampled
+forcing levels, not a claim about all nearby parameter values or the exact
+asymptotic basin. The table below is from the same run.
 
 | CO2 (ppm) | Characteristic return time (yr) | Mean return time, 100,000-year horizon (yr) | On-state fraction, 100,000-year horizon | On-state fraction, 5000-year horizon |
 | --- | ---: | ---: | ---: | ---: |
@@ -299,10 +318,12 @@ The synthesis CSV exports the following measures for the AMOC-on attractor:
   divides the summed convergence times by the number of *all* samples, so the
   export divides its value by `basin_stability` (`paper_measure_curve` in
   `src/resilience_sweep.jl`; exact for the uniform weighting used).
-- `basin_stability`: fraction of sampled initial conditions assigned to the
+- `basin_stability`: fraction of the 10,000 grid initial conditions assigned to the
   AMOC-on attractor.
-- `minimal_critical_shock_magnitude`: smallest sampled state-space distance from
-  the on-attractor to an initial condition assigned away from the on-attractor.
+- `minimal_critical_shock_magnitude`: smallest state-space distance from the
+  on-attractor to a grid initial condition assigned away from the on-attractor
+  (including unassigned ones). It is resolved only to the 0.04 g/kg grid spacing
+  and is an upper bound on the minimum escape amplitude within the square.
 
 Units and conversions:
 
@@ -316,7 +337,7 @@ For paper terminology:
 - `basin_stability` is the implemented basin-volume/basin-fraction metric within
   the sampled `+/-2 g/kg` box.
 - `minimal_critical_shock_magnitude` is the implemented minimal-critical-shock
-  proxy from the finite sample.
+  proxy from the finite grid.
 - `local_resilience` is the inverse characteristic return time exported from the
   Attractors.jl stability measures. This is the intended local-resilience value
   for the AMOCBox synthesis.
@@ -366,12 +387,13 @@ range the two horizons coincide. Figure cutoffs do not imply missing metrics.
 
 ## Manuscript interpretation
 
-Describe the experiment as a uniform, on-state-centred ±2 g/kg perturbation
-ensemble with an explicit convergence threshold and horizon. The salinity
+Describe the experiment as a regular 100×100, on-state-centred ±2 g/kg
+perturbation grid with an explicit convergence threshold and horizon. The salinity
 coordinate is `35 + 10*S_internal` g/kg, while the CO2 label parametrises a
 straight interpolation/extrapolation between two calibrated parameter vectors.
 Local resilience is the inverse characteristic return time of the verified
 on-state. Basin fraction and minimal critical shock concern the sampled region;
-mean convergence time is conditional on return. The recurrence-search grid,
-random resilience ensemble, and displayed basin grid serve different purposes
-and have different settings, as recorded above.
+mean convergence time is conditional on return. The recurrence-search grid (with
+100 random discovery samples per step), the 100×100 resilience grid, and the 60×60
+displayed basin grid serve different purposes and have different settings, as
+recorded above.

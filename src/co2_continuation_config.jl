@@ -29,20 +29,24 @@ const T_STEP  = 0.05   # regular spacing (14 ppm)
 # CONSECUTIVE_LOST_STEPS (e-folding time ≈ 6400 yr at t = 2.235 and ≈ 9800 yr
 # at t = 2.238, where the slowest samples need ≈ 70,000 yr; at t = 2.24 they
 # would need ≈ 120,000 yr).
-# Refinement points are appended after 2.225 in increasing t, which leaves the
-# step index i (and hence the per-step resilience seed SEED + i) of every
-# earlier step unchanged.
+# Refinement points lie between the regular steps t = 2.20 and 2.25. The
+# resilience initial conditions form a deterministic grid around each on-state,
+# so they do not depend on the step index.
 const T_REFINE = [2.225, 2.235, 2.238]
 
 const CONTINUATION_SAMPLES = 100
-const RESILIENCE_SAMPLES   = 10_000
+# Resilience initial conditions: a regular RESILIENCE_GRID_RESOLUTION ×
+# RESILIENCE_GRID_RESOLUTION grid spanning the ±2 g/kg square around each
+# on-state, edges included (spacing 4/99 g/kg ≈ 0.04 g/kg). No random draws.
+const RESILIENCE_GRID_RESOLUTION = 100
+const RESILIENCE_SAMPLES   = RESILIENCE_GRID_RESOLUTION^2   # 10,000 initial conditions
 const FINITE_TIME          = 1000.0
 const COMPUTE_STABILITY    = true   # set false to skip stability measures (faster)
 
-# Base seed for all random initial-condition sampling. The global-continuation
-# sampler uses SEED; the attractor-centred resilience sampler at continuation
-# step i uses SEED + i. With a fixed seed the whole run is reproducible
-# (all mappers used here are single-threaded).
+# Seed of the random initial conditions of the global continuation (attractor
+# discovery). The resilience measures use the deterministic grid above and draw
+# no random numbers. With a fixed seed the whole run is reproducible (all
+# mappers used here are single-threaded).
 const SEED = 1234
 
 # Maximum number of Δt = 1 yr steps an initial condition may take to come within
@@ -136,7 +140,8 @@ Configuration passed to DrWatson's `produce_or_load`. Every entry is a scalar
 or string so that DrWatson includes it in the cache file name; in particular
 `T_refine` makes the cache name change whenever the refinement points change.
 The compact `search` signature also separates settings for automatic attractor
-refinement.
+refinement, and `resilience_grid` separates the grid-sampled resilience caches
+from earlier caches built from random initial conditions.
 """
 function continuation_config()
     config = Dict(
@@ -145,7 +150,7 @@ function continuation_config()
     "T_step"               => T_STEP,
     "T_refine"             => join(string.(T_REFINE), ","),
     "continuation_samples" => CONTINUATION_SAMPLES,
-    "resilience_samples"   => RESILIENCE_SAMPLES,
+    "resilience_grid"      => "$(RESILIENCE_GRID_RESOLUTION)x$(RESILIENCE_GRID_RESOLUTION)",
     "finite_time"          => FINITE_TIME,
     "compute_stability"    => COMPUTE_STABILITY,
     "seed"                 => SEED,
