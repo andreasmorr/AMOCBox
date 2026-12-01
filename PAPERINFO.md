@@ -271,8 +271,8 @@ form a regular 100×100 grid (`RESILIENCE_GRID_RESOLUTION = 100`, 10,000 points)
 spanning the closed square of half-width `grid_delta = 0.2` model units (±2 g/kg)
 centred on that on-state. Each axis is `range(c - 0.2, c + 0.2; length = 100)`, so
 the edges are included and the spacing is 0.4/99 ≈ 0.00404 model units
-(4/99 ≈ 0.0404 g/kg). This is the edge-inclusive convention of the 60×60 basin
-figure grid and of the Boussinesq (20×20) and CLIMBER-X (9×9) perturbation grids.
+(4/99 ≈ 0.0404 g/kg). This is the edge-inclusive convention of the Boussinesq
+(20×20) and CLIMBER-X (9×9) perturbation grids. The paper figure shows this grid.
 `attractor_centered_grid` in `src/attractor_centered_stability.jl` builds the grid,
 which Attractors.jl receives as `PrescribedICs`. The grid is the same relative to
 the on-state at every CO2 level, and no random numbers are drawn. Because the
@@ -351,18 +351,20 @@ The shared style comes from `../amoc_plot_style.py`.
 
 The upper panels show the first 2000 years of four stored 3000-year trajectories,
 with dashed on/off equilibrium AMOC levels. The lower panels show the full
-trajectories in salinity space over a 60×60 basin grid covering ±2 g/kg around
-the on-state. Their initial offsets `(Delta S_N, Delta S_T)` are
+trajectories in salinity space over the 100×100 resilience grid covering ±2 g/kg
+around the on-state. Their initial offsets `(Delta S_N, Delta S_T)` are
 `(−1.6,+1.6)`, `(+1.6,+1.6)`, `(−1.6,−1.6)` and `(+1.6,−1.8)` g/kg.
 The trajectory output interval is one year. Attractor neighbourhood circles
 have radius 0.005 internal units (0.05 g/kg). Both plotted scenarios have
 on-state and reversed off-state basins.
 
-For exported basin-grid classification, `amoc3box_at_t(t)` uses the larger
-threshold `epsilon = 0.01` model units (0.1 g/kg). It allows 100,000 checks
-after a transient of 4000 years for `t > 0`, giving up to 104,000 years in total
-there. The resilience sweeps use `Ttr = 0` and the 0.05 g/kg threshold, so their
-100,000- and 5000-year cutoffs are measured from the initial perturbation.
+The exported basin grids (`basin_{co2}ppm.csv`) use the same initial conditions,
+attractors and mapper settings as the 100,000-year resilience sweep:
+`epsilon = 0.005` model units (0.05 g/kg), `Ttr = 0` and 100,000 annual checks
+from the initial perturbation (`resilience_proximity_options` in
+`src/co2_continuation_config.jl`). The shading therefore shows the classification
+behind basin volume and minimal critical shock. The grid is recomputed in the
+export stage because the sweep cache stores metrics, not per-point labels.
 
 The synthesis figure reads both metric CSVs and the on-state coordinates from
 `attractors_{co2}ppm.csv`. It converts the salinity gradient to
@@ -394,6 +396,6 @@ straight interpolation/extrapolation between two calibrated parameter vectors.
 Local resilience is the inverse characteristic return time of the verified
 on-state. Basin fraction and minimal critical shock concern the sampled region;
 mean convergence time is conditional on return. The recurrence-search grid (with
-100 random discovery samples per step), the 100×100 resilience grid, and the 60×60
-displayed basin grid serve different purposes and have different settings, as
-recorded above.
+100 random discovery samples per step) and the 100×100 resilience grid, which is
+also the displayed basin grid, serve different purposes and have different
+settings, as recorded above.

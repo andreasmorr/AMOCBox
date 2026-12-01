@@ -7,7 +7,7 @@ trajectories for the 3-box AMOC model to CSV files consumed by plotting_paper.py
 Loops over every t step that was computed in the CO₂ continuation and exports
 one set of CSVs per step, tagged by the rounded CO₂ value:
 
-    data/exports/attractors-2.0.5/basin_{co2}ppm.csv         — 60×60 basin label grid
+    data/exports/attractors-2.0.5/basin_{co2}ppm.csv         — 100×100 basin label grid
     data/exports/attractors-2.0.5/trajectories_{co2}ppm.csv  — traj_id, time, S_N, S_T, q
     data/exports/attractors-2.0.5/attractors_{co2}ppm.csv    — state, S_N, S_T, q
 
@@ -15,6 +15,9 @@ Canonical data/paper files are never replaced. This script uses Attractors 2.0.5
 
 Attractor locations are taken directly from the continuation cache (no fresh
 attractor search per step).  Basin grids and trajectories are computed fresh.
+The basin grid is the 100×100 resilience grid around the on-state, classified with
+the same proximity threshold (0.05 g/kg) and 100,000-year cutoff as the resilience
+sweep, so it reproduces the labels behind basin volume and minimal critical shock.
 
 Must be run after amoc3box_co2_continuation.jl has produced the JLD2 cache.
 
@@ -45,8 +48,9 @@ using DataFrames
 
 const T_MAX      = 3000.0   # integration length for trajectories
 const DT_TRAJ    = 1.0      # output time step
-const GRID_RES   = 60       # basin grid resolution (60×60)
-const BASIN_DELTA = 0.2     # half-width of attractor-centred basin grid (±2 g/kg)
+const GRID_RES    = RESILIENCE_GRID_RESOLUTION   # basin grid resolution (100×100)
+const BASIN_DELTA = RESILIENCE_GRID_DELTA        # half-width of the grid (±2 g/kg)
+const BASIN_EPSILON = amoc3box_1xco2()[3].ε      # resilience threshold, 0.05 g/kg
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Helper: AMOC overturning strength in Sv
@@ -88,7 +92,7 @@ function process_step(i, t_val, co2_val, attractors_from_cont)
     @info "Processing t=$(round(t_val; digits=2))  CO₂=$(round(co2_val; digits=0)) ppm  →  $tag"
 
     params = amoc_params_1xco2 .+ t_val .* (amoc_params_2xco2 .- amoc_params_1xco2)
-    ds, grid, prox_kw = amoc3box_at_t(t_val)
+    ds, _, _ = amoc3box_at_t(t_val)
 
     # ── Identify on- and off-attractors ──────────────────────────────────────
     on_id  = find_on_id(attractors_from_cont, params)
@@ -123,18 +127,16 @@ function process_step(i, t_val, co2_val, attractors_from_cont)
     CSV.write(attr_path, attr_df)
     @info "  Attractor CSV saved: $attr_path"
 
-    # ── Basin grid centred on on-attractor ────────────────────────────────────
+    # ── Basin grid: the resilience grid around the on-attractor ──────────────
+    # Same initial conditions (attractor_centered_grid), parameters, attractors
+    # and mapper settings as resilience_sweep, hence the same labels.
     sn_c, st_c = att_on_state[1], att_on_state[2]
     xg = range(sn_c - BASIN_DELTA, sn_c + BASIN_DELTA; length = GRID_RES)
     yg = range(st_c - BASIN_DELTA, st_c + BASIN_DELTA; length = GRID_RES)
 
     prox_mapper = BasinMapProximity(ds, attractors_from_cont;
-        ε = prox_kw.ε,
-        Ttr                    = prox_kw.Ttr,
-        Δt                     = prox_kw.Δt,
-        stop_at_Δt             = prox_kw.stop_at_Δt,
-        horizon_limit          = prox_kw.horizon_limit,
-        consecutive_lost_steps = CONSECUTIVE_LOST_STEPS,   # see src/co2_continuation_config.jl
+        ε = BASIN_EPSILON,
+        resilience_proximity_options(CONSECUTIVE_LOST_STEPS)...,   # see src/co2_continuation_config.jl
     )
     boa = basins_of_attraction(prox_mapper, (xg, yg); show_progress = false)
     basins = extract_basins(boa)

@@ -37,8 +37,8 @@ The runner executes three stages in one Julia process:
 1. A 52-step attractor continuation, guarded fixed-point verification, and the
    100,000-year resilience sweep on a 100×100 grid of initial conditions per on-state.
 2. A 5000-year sweep using the same references and initial-condition grid.
-3. The 60×60 basin grids, four 3000-year trajectories per on-state, and all
-   exports, followed by completeness and integrity checks.
+3. The basin labels of the 100×100 resilience grid, four 3000-year trajectories
+   per on-state, and all exports, followed by completeness and integrity checks.
 
 Each invocation creates a fresh `data/runs/<run-id>/` directory. The default ID
 uses a UTC timestamp and process ID; use `--run-id NAME` or `--runs-dir PATH`
@@ -151,9 +151,10 @@ python scripts/plotting_paper.py
 It shows 280 and 448 ppm, with the first 2000 years of the stored 3000-year
 trajectories above the salinity phase portraits. Initial offsets are
 `(−1.6,+1.6)`, `(+1.6,+1.6)`, `(−1.6,−1.6)` and `(+1.6,−1.8)` g/kg. Phase
-portraits show the full trajectories and 60×60 basin grids. Plot neighbourhood
-circles have radius 0.05 g/kg; basin-grid classification uses 0.1 g/kg, as
-specified in `PAPERINFO.md`. Salinity axes use `35 + 10*S_internal` g/kg.
+portraits show the full trajectories over the 100×100 resilience grid, classified
+with the same 0.05 g/kg threshold and 100,000-year cutoff as the resilience
+measures; the plotted neighbourhood circles have the same 0.05 g/kg radius.
+Salinity axes use `35 + 10*S_internal` g/kg.
 
 The script writes `plots/amocbox_paper.png` and `.pdf`, then copies the PNG to
 `../paper/figures/amocbox_paper.png`. Set `AMOC_PAPER_DIR` for a separate paper

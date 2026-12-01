@@ -93,13 +93,21 @@ end
         # Symmetric about the on-state; the even grid excludes the centre itself.
         @test sum(ics) / length(ics) ≈ SVector(centre...) atol = 1e-12
         @test all(!=(SVector(centre...)), ics)
-        # S_N varies fastest, as in the exported basin grids.
+        # S_N varies fastest (column-major order of the basin matrix).
         @test ics[2][2] == ics[1][2] && ics[2][1] > ics[1][1]
         @test ics[RESILIENCE_GRID_RESOLUTION + 1][1] == ics[1][1]
         @test ics[RESILIENCE_GRID_RESOLUTION + 1][2] > ics[1][2]
         @test_throws ArgumentError attractor_centered_grid(centre, 0.2, 1)
         @test_throws ArgumentError attractor_centered_grid(centre, 0.0, 100)
         @test_throws ArgumentError attractor_centered_grid([0.0, 0.0, 0.0], 0.2, 100)
+        # The exported paper basin grids use the same axes and mapper settings.
+        @test RESILIENCE_GRID_DELTA == 0.2
+        @test ics == vec([SVector(x, y)
+            for x in range(centre[1] - RESILIENCE_GRID_DELTA, centre[1] + RESILIENCE_GRID_DELTA; length = 100),
+                y in range(centre[2] - RESILIENCE_GRID_DELTA, centre[2] + RESILIENCE_GRID_DELTA; length = 100)])
+        @test resilience_proximity_options(CONSECUTIVE_LOST_STEPS) == (; Ttr = 0.0, Δt = 1.0,
+            stop_at_Δt = true, horizon_limit = 1e2, consecutive_lost_steps = 100_000)
+        @test amoc3box_1xco2()[3].ε == 0.005
     end
 
     @testset "Seeded continuation initial-condition sequence" begin

@@ -118,22 +118,15 @@ converges if it enters an ε-neighbourhood within `cutoff_years`
 """
 function resilience_sweep(ds, attractors_cont, pcurve, on_id, ε;
         cutoff_years::Int, show_progress::Bool = true)
-    proximity_options = (;
-        Ttr                    = 0.0,
-        Δt                     = 1.0,
-        stop_at_Δt             = true,
-        horizon_limit          = 1e2,
-        consecutive_lost_steps = cutoff_years,   # steps of Δt = 1 year
-    )
     return stability_measures_attractor_centered(
         ds, attractors_cont, pcurve, on_id;
-        grid_delta               = 0.2,   # ±2 g/kg in model units
+        grid_delta               = RESILIENCE_GRID_DELTA,   # ±2 g/kg in model units
         grid_resolution          = RESILIENCE_GRID_RESOLUTION,   # points per axis, edges included
         ε                        = ε,
         weighting_distribution   = Attractors.EverywhereUniform(),
         finite_time              = FINITE_TIME,
         distance                 = StrictlyMinimumDistance(),
-        proximity_mapper_options = proximity_options,
+        proximity_mapper_options = resilience_proximity_options(cutoff_years),
         show_progress            = show_progress,
     )
 end

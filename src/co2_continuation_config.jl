@@ -40,6 +40,25 @@ const CONTINUATION_SAMPLES = 100
 # on-state, edges included (spacing 4/99 g/kg ≈ 0.04 g/kg). No random draws.
 const RESILIENCE_GRID_RESOLUTION = 100
 const RESILIENCE_SAMPLES   = RESILIENCE_GRID_RESOLUTION^2   # 10,000 initial conditions
+# Half-width of that square in model units (0.2 = ±2 g/kg). The exported paper
+# basin grids use the same grid, so the figure shows the resilience ensemble.
+const RESILIENCE_GRID_DELTA = 0.2
+
+"""
+    resilience_proximity_options(cutoff_years)
+
+`BasinMapProximity` settings shared by the resilience sweeps and the exported
+paper basin grids: annual checks from the perturbation itself (no transient) for
+at most `cutoff_years` years. The proximity threshold ε = 0.005 model units
+(0.05 g/kg) comes from `amoc3box_1xco2()`.
+"""
+resilience_proximity_options(cutoff_years::Integer) = (;
+    Ttr                    = 0.0,
+    Δt                     = 1.0,
+    stop_at_Δt             = true,
+    horizon_limit          = 1e2,
+    consecutive_lost_steps = cutoff_years,   # steps of Δt = 1 year
+)
 const FINITE_TIME          = 1000.0
 const COMPUTE_STABILITY    = true   # set false to skip stability measures (faster)
 
