@@ -27,7 +27,7 @@ const T_STEP  = 0.05   # regular spacing (14 ppm)
 # to it that the shrinking on-state basin shows in basin volume and minimal
 # critical shock, while convergence from the ±2 g/kg box still fits within
 # CONSECUTIVE_LOST_STEPS (e-folding time ≈ 6400 yr at t = 2.235 and ≈ 9800 yr
-# at t = 2.238, where the slowest samples need ≈ 70,000 yr; at t = 2.24 they
+# at t = 2.238, where the slowest initial conditions need ≈ 65,000 yr; at t = 2.24 they
 # would need ≈ 120,000 yr).
 # Refinement points lie between the regular steps t = 2.20 and 2.25. The
 # resilience initial conditions form a deterministic grid around each on-state,
@@ -37,7 +37,7 @@ const T_REFINE = [2.225, 2.235, 2.238]
 const CONTINUATION_SAMPLES = 100
 # Resilience initial conditions: a regular RESILIENCE_GRID_RESOLUTION ×
 # RESILIENCE_GRID_RESOLUTION grid spanning the ±2 g/kg square around each
-# on-state, edges included (spacing 4/99 g/kg ≈ 0.04 g/kg). No random draws.
+# on-state, edges included (spacing 4/99 g/kg ≈ 0.04 g/kg).
 const RESILIENCE_GRID_RESOLUTION = 100
 const RESILIENCE_SAMPLES   = RESILIENCE_GRID_RESOLUTION^2   # 10,000 initial conditions
 # Half-width of that square in model units (0.2 = ±2 g/kg). The exported paper
@@ -63,20 +63,19 @@ const FINITE_TIME          = 1000.0
 const COMPUTE_STABILITY    = true   # set false to skip stability measures (faster)
 
 # Seed of the random initial conditions of the global continuation (attractor
-# discovery). The resilience measures use the deterministic grid above and draw
-# no random numbers. With a fixed seed the whole run is reproducible (all
-# mappers used here are single-threaded).
+# discovery). The resilience measures use the grid above. With a fixed seed the
+# whole run is reproducible (all mappers used here are single-threaded).
 const SEED = 1234
 
 # Maximum number of Δt = 1 yr steps an initial condition may take to come within
 # ε of an attractor before BasinMapProximity labels it unassigned (-1).
 # Near the end of the on-branch the on-state decays very slowly (e-folding time
 # ≈ 3000 yr at 903 ppm and ≈ 6400 yr at 905.8 ppm) and convergence from the
-# ±2 g/kg box takes up to ≈ 18,000 yr at 903 ppm, ≈ 40,000 yr at 905.8 ppm and
-# ≈ 70,000 yr at 906.64 ppm;
-# the Attractors.jl default of 10,000 left ~25% of the samples at 903 ppm
-# unassigned. 100,000 leaves a margin at 906.64 ppm and does not change any
-# earlier step, where all samples converge well within 50,000 yr.
+# ±2 g/kg box takes up to ≈ 20,000 yr at 903 ppm, ≈ 48,000 yr at 905.8 ppm and
+# ≈ 65,000 yr at 906.64 ppm, so the Attractors.jl default of 10,000 would leave
+# initial conditions from 903 ppm onward unassigned. 100,000 leaves a margin at
+# 906.64 ppm and does not change any earlier step, where all initial conditions
+# converge within 50,000 yr.
 # Used for the resilience measures and the exported basins.
 const CONSECUTIVE_LOST_STEPS = 100_000
 
@@ -159,8 +158,7 @@ Configuration passed to DrWatson's `produce_or_load`. Every entry is a scalar
 or string so that DrWatson includes it in the cache file name; in particular
 `T_refine` makes the cache name change whenever the refinement points change.
 The compact `search` signature also separates settings for automatic attractor
-refinement, and `resilience_grid` separates the grid-sampled resilience caches
-from earlier caches built from random initial conditions.
+refinement, and `resilience_grid` records the resilience grid.
 """
 function continuation_config()
     config = Dict(

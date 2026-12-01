@@ -10,9 +10,8 @@ covers a large region of state space. For resilience measures we want to evaluat
 how robustly the system stays in the on-state when perturbed from near that state.
 Using a locally centred grid of ±`grid_delta` (model units) around the on-attractor
 makes the sampling physically meaningful and consistent across CO₂ levels, even as
-the attractor drifts in state space. The grid is deterministic: every step uses the
-same set of perturbations relative to its own on-state, and no random numbers enter
-the resilience measures.
+the attractor drifts in state space. Every step uses the same set of perturbations
+relative to its own on-state.
 
 Unit convention (3-box AMOC model):
   model unit = 100 × (S − S₀),  S₀ = 0.035 kg/kg (35 g/kg)

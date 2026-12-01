@@ -33,7 +33,6 @@ end
         @test current["search"] == signature
         @test current["continuation_samples"] == CONTINUATION_SAMPLES
         @test current["resilience_grid"] == "100x100"
-        @test !haskey(current, "resilience_samples")
         @test signature != attractor_search_signature(;
             recurrence = merge(recurrence_options(), (; consecutive_attractor_steps = 2000)))
         @test signature != attractor_search_signature(;

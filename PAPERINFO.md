@@ -9,27 +9,17 @@ anomalies.
 
 The paper uses **Attractors 2.0.5**, Julia **1.11.7** and DynamicalSystems
 **3.7.0**, fixed by `Project.toml` and `Manifest.toml`. The authoritative run is
-[`data/runs/full_v2_20261128/`](data/runs/full_v2_20261128/). Its three stages
-completed in about 94 minutes and passed the export checks: 146 CSV files,
-48 on-state CO2 levels, 289 baseline metric rows and 144 finite-horizon rows.
-
-**Sampling change pending a new run.** The code now evaluates the resilience
-measures on a deterministic 100×100 grid of initial conditions (see
-"Resilience sampling and horizons"). `full_v2_20261128` and the `data/paper/`
-copies were produced by the earlier code, which drew 10,000 uniform random initial
-conditions per on-state with seed `1234 + step`. All ensemble-dependent values
-quoted in this file (basin fractions, convergence times, minimal critical shocks,
-the 69,235-year maximum and the display cutoffs) are from that run and must be
-refreshed once a grid run has completed, been reviewed and been published. Local
-measures and attractor positions do not depend on the sampling.
+[`data/runs/grid100_basins_20261201/`](data/runs/grid100_basins_20261201/). Its
+three stages completed and passed the export checks: 146 CSV files, 48 on-state
+CO2 levels, 289 baseline metric rows and 144 finite-horizon rows.
 
 The run's `cache/`, `exports/` and `diagnostics/` contain the scientific results.
 `run_manifest.toml` records settings, versions, hashes and timings;
-`completion.json` confirms successful completion. The manifest's
-`source_git_commit` and `source_git_path` identify the exact executed code in
-Git; `execution_manifest_git_path` and its SHA256 identify the unchanged
-execution receipt there. `diagnostics/validation.json` records scientific
-validation, and `data/paper/provenance.json` identifies the adopted exports.
+`completion.json` confirms successful completion. The executed code is the frozen
+snapshot in the run's `source/` directory; the manifest's `git_head` (`a207122`)
+and `git_status` show that it was launched from a commit without uncommitted
+source changes. `data/paper/provenance.json` identifies the adopted run and the
+SHA256 of every published export.
 `data/paper/` contains
 canonical copies of the exports consumed by `scripts/plotting_paper.py` and
 `../synthesis_figure.py`:
@@ -275,7 +265,7 @@ the edges are included and the spacing is 0.4/99 ≈ 0.00404 model units
 (20×20) and CLIMBER-X (9×9) perturbation grids. The paper figure shows this grid.
 `attractor_centered_grid` in `src/attractor_centered_stability.jl` builds the grid,
 which Attractors.jl receives as `PrescribedICs`. The grid is the same relative to
-the on-state at every CO2 level, and no random numbers are drawn. Because the
+the on-state at every CO2 level. Because the
 resolution is even, the on-state itself is not a grid point; the four nearest points
 lie 0.0286 g/kg from it, inside the convergence threshold, and Attractors.jl assigns
 them a convergence time of zero.
@@ -290,21 +280,20 @@ not enter any attractor neighbourhood within the selected horizon are labelled
 unassigned (`-1`). The separate auxiliary `FINITE_TIME = 1000` setting affects
 `finite_time_basin_stability`, not the paper convergence horizon or basin fraction.
 
-In the random-sample run `full_v2_20261128`, every sampled initial condition in
-the 100,000-year sweep was assigned to an attractor; the largest observed
-convergence time was 69,235 years. This is a finite-horizon result at the sampled
-forcing levels, not a claim about all nearby parameter values or the exact
-asymptotic basin. The table below is from the same run.
+Every grid initial condition in the 100,000-year sweep was assigned to an
+attractor; the largest convergence time was 65,351 years, at 906.64 ppm. This is
+a finite-horizon result at the sampled forcing levels, not a claim about all
+nearby parameter values or the exact asymptotic basin.
 
 | CO2 (ppm) | Characteristic return time (yr) | Mean return time, 100,000-year horizon (yr) | On-state fraction, 100,000-year horizon | On-state fraction, 5000-year horizon |
 | --- | ---: | ---: | ---: | ---: |
-| 905.8 | 6,372 | 17,497 | 0.5202 | 0.0081 |
-| 906.64 | 9,799 | 25,730 | 0.4002 | 0.0049 |
+| 905.8 | 6,372 | 17,474 | 0.5009 | 0.0081 |
+| 906.64 | 9,799 | 25,676 | 0.3982 | 0.0046 |
 
 The corresponding local resilience values are approximately
 `1.56925e-4 yr^-1` and `1.02051e-4 yr^-1`. The small finite-horizon return fractions
-reflect slow recovery near the Hopf bifurcation, while many more samples return
-within 100,000 years.
+reflect slow recovery near the Hopf bifurcation, while many more initial conditions
+return within 100,000 years.
 
 ## Paper-Facing Metrics
 

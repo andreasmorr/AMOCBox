@@ -14,7 +14,7 @@ include(joinpath(TEST_ROOT, "src", "experiment_io.jl"))
 
 # Preserve the real small-cloud cases from the completed current calculation.
 function current_run_raw_attractors()
-    run_root = joinpath(TEST_ROOT, "data", "runs", "full_v2_20261128")
+    run_root = joinpath(TEST_ROOT, "data", "runs", "grid100_basins_20261201")
     manifest = TOML.parsefile(joinpath(run_root, "run_manifest.toml"))
     manifest["status"] == "complete" || error("The test reference run is incomplete.")
     isfile(joinpath(run_root, "completion.json")) || error("The test reference run has no completion marker.")

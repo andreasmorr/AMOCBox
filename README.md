@@ -5,18 +5,10 @@ CO₂, using **Attractors 2.0.5**, Julia **1.11.7** and DynamicalSystems **3.7.0
 [`PAPERINFO.md`](PAPERINFO.md) records the scientific methods and figure settings.
 
 The authoritative experiment is
-[`data/runs/full_v2_20261128/`](data/runs/full_v2_20261128/). It completed all
-three stages in about 94 minutes and contains 146 CSV exports for 48 on-state
-CO₂ levels: 289 baseline metric rows and 144 rows for the 5000-year horizon.
+[`data/runs/grid100_basins_20261201/`](data/runs/grid100_basins_20261201/). It
+completed all three stages and contains 146 CSV exports for 48 on-state CO₂
+levels: 289 baseline metric rows and 144 rows for the 5000-year horizon.
 `data/paper/` contains the canonical copies used by the paper plotters.
-
-> **Sampling change pending a new run.** The resilience ensembles now evaluate a
-> deterministic 100×100 grid of initial conditions (see
-> [Scientific coverage](#scientific-coverage)). `full_v2_20261128` and the
-> `data/paper/` copies were produced by the earlier code, which drew 10,000
-> uniform random initial conditions per on-state (seed `1234 + step`). Their
-> values, including those quoted below, stand until a grid run has completed,
-> been reviewed and been published to `data/paper/`.
 
 ## Run the complete suite
 
@@ -47,12 +39,11 @@ to choose another location. Existing nonempty run directories are refused.
 
 Runs record their environment, settings, source hashes, output hashes and stage
 timings in `run_manifest.toml`, with progress in `run.log`. The runner executes
-a frozen source snapshot. The authoritative run records `source_git_commit`
-and `source_git_path` in its manifest for recovering the exact executed source
-from Git. `execution_manifest_git_path` and its SHA256 identify the unchanged
-execution receipt in that commit. `diagnostics/validation.json` retains the
-scientific validation, and `data/paper/provenance.json` links the canonical
-copies to the run exports. A successful
+a frozen source snapshot, kept in the run's `source/` directory. The manifest's
+`git_head` and `git_status` record the commit and working-tree state at launch;
+the authoritative run was launched from commit `a207122` without uncommitted
+source changes. `data/paper/provenance.json` links the canonical copies to the
+run manifest and exports by SHA256. A successful
 `completion.json` is written only after all stages and checks pass; failures
 retain their outputs and error record without a completion marker.
 
@@ -65,7 +56,7 @@ outputs. Use `Pkg.instantiate()` to reproduce the selected environment.
 ```text
 AMOCBox/
 ├── data/
-│   ├── runs/full_v2_20261128/
+│   ├── runs/grid100_basins_20261201/
 │   │   ├── cache/co2_continuation/                # Continuation and baseline metrics
 │   │   ├── cache/co2_continuation_finite_horizon/  # 5000-year metrics
 │   │   ├── exports/                              # All 146 scientific CSVs
@@ -122,18 +113,16 @@ AMOC-strength row is labelled `off` and excluded from the plotted on-state curve
 
 The resilience ensemble evaluates a regular 100×100 grid of 10,000 initial
 conditions spanning the ±2 g/kg square centred on each verified on-state, edges
-included, with a spacing of 4/99 ≈ 0.04 g/kg per axis. No random numbers are
-drawn. Convergence means entry within 0.05 g/kg of an attractor. The 5000-year
-sweep uses the same grid and references with a shorter cutoff.
-
-In the random-sample run `full_v2_20261128`, all samples in the 100,000-year
-sweep were assigned to an attractor and the longest observed convergence time
-was 69,235 years. The table below is from that run.
+included, with a spacing of 4/99 ≈ 0.04 g/kg per axis. Convergence means entry
+within 0.05 g/kg of an attractor. The 5000-year sweep uses the same grid and
+references with a shorter cutoff. All grid initial conditions in the 100,000-year
+sweep were assigned to an attractor; the longest convergence time was 65,351 years,
+at 906.64 ppm.
 
 | CO₂ (ppm) | Characteristic return time (yr) | Mean on-state convergence time, 100,000-year horizon (yr) | On-state basin fraction, 5000-year horizon |
 | --- | ---: | ---: | ---: |
-| 905.8 | 6,372 | 17,497 | 0.0081 |
-| 906.64 | 9,799 | 25,730 | 0.0049 |
+| 905.8 | 6,372 | 17,474 | 0.0081 |
+| 906.64 | 9,799 | 25,676 | 0.0046 |
 
 Local resilience is the reciprocal of the characteristic return time. Mean
 convergence time is conditional on return to the on-state. Basin fractions and
