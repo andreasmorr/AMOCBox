@@ -388,3 +388,13 @@ mean convergence time is conditional on return. The recurrence-search grid (with
 100 random discovery samples per step) and the 100×100 resilience grid, which is
 also the displayed basin grid, serve different purposes and have different
 settings, as recorded above.
+
+Clockwise spiral (main text, local-resilience paragraph): at all 48 stored
+on-states (`data/paper/attractors_*ppm.csv`, 280–906.64 ppm), the Jacobian of
+`amoc_rule` (central differences, step 1e-7) has dS_N'/dS_T > 0 and
+dS_T'/dS_N < 0 and a complex-conjugate eigenvalue pair. The oscillation period
+2π/|Im λ| lies between 530 and 770 years (580 years at 280 ppm, 768 years at
+906.64 ppm). dS_T'/dS_N is dominated by the dependence of q on S_N, because the
+inflow into the tropical box, γ S_S + (1 − γ) S_IP, is fresher than S_T; the
+S_IP-conservation and mixing terms are small. dS_N'/dS_T is the advective and
+mixing import from the tropical box, (q + K_N) Y / (100 V_N).
